@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Happy Golfer">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3F6F0">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>html,body{margin:0;padding:0}</style>
+<title>Happy Golfer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one phone screen at a time, no scrolling; big tap targets stacked top to bottom. */
+:root {
+  --bg: #F3F6F0; --surface: #FFFFFF; --line: #D5DED6; --line-strong: #A9B8AD;
+  --text: #14281C; --muted: #4A5D50;
+  --green: #14532D; --green-shadow: #0B3B1F; --mid: #1D6B3F; --on-green: #FFFFFF;
+  --gold: #E8B33C; --gold-shadow: #B8861E; --on-gold: #14281C; --gold-soft: #FBEFD0;
+  --blue: #1E4E8C; --blue-shadow: #143A6B; --on-blue: #FFFFFF;
+  --rose: #C2410C; --rose-ink: #9A3412;
+  --sel: #DCEFE2; --sel-ink: #14532D;
+  --red: #A3161A; --red-gold: #F2C14E;
+  --font-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F1712; --surface: #18241C; --line: #2C3D31; --line-strong: #4A6150;
+  --text: #E9F1EB; --muted: #A9BBAE;
+  --green: #1F7A45; --green-shadow: #0E4527; --mid: #2A8A55; --on-green: #FFFFFF;
+  --gold-soft: #3A3018; --blue: #2F67B0; --blue-shadow: #1B3F70;
+  --rose: #F97316; --rose-ink: #FDBA8C; --sel: #1E3B29; --sel-ink: #BFE8CD;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0F1712; --surface: #18241C; --line: #2C3D31; --line-strong: #4A6150;
+  --text: #E9F1EB; --muted: #A9BBAE;
+  --green: #1F7A45; --green-shadow: #0E4527; --mid: #2A8A55; --on-green: #FFFFFF;
+  --gold-soft: #3A3018; --blue: #2F67B0; --blue-shadow: #1B3F70;
+  --rose: #F97316; --rose-ink: #FDBA8C; --sel: #1E3B29; --sel-ink: #BFE8CD;
+  color-scheme: dark }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 15px; overflow: hidden; }
+#app { height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 12px; gap: 10px; position: relative; overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; flex: 0 0 auto; }
+.back { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 4px 0 0; border: 0; background: none;
+  color: var(--green); font-weight: 600; font-size: 16px; }
+.back.big { color: var(--text); font-family: var(--font-display); font-weight: 700; font-size: clamp(22px, 7vw, 28px); }
+.back svg { flex: 0 0 auto; }
+.pill { height: 40px; padding: 0 14px; border-radius: 999px; font-family: var(--font-display); font-weight: 700; font-size: 14px;
+  display: inline-flex; align-items: center; white-space: nowrap; border: 2px solid transparent; }
+.eyebrow { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+.title { font-size: clamp(24px, 7.5vw, 30px); font-weight: 700; text-align: center; flex: 0 0 auto; }
+.muted { color: var(--muted); }
+.grow { flex: 1 1 auto; min-height: 0; }
+
+/* Home */
+.hole { font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.count { display: flex; flex-direction: column; align-items: center; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; padding: 4px 12px; min-width: 64px; }
+.count b { font-family: var(--font-display); font-size: 22px; color: var(--mid); line-height: 1.1; }
+.count span { font-size: 11px; font-weight: 600; color: var(--muted); }
+.iconbtn { height: 44px; min-width: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: var(--surface); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.iconbtn.on { background: var(--green); color: var(--on-green); border-color: var(--green); }
+.levels { display: flex; flex-direction: column; justify-content: safe center; gap: 9px; }
+.lv { flex: 1 1 0; min-height: 40px; max-height: 80px; border-radius: 20px; font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(17px, 5.4vw, 23px); display: flex; align-items: center; justify-content: center; border: 2px solid transparent; letter-spacing: 0.01em; }
+.lv0 { background: var(--gold); color: var(--on-gold); box-shadow: 0 4px 0 var(--gold-shadow); }
+.lv1 { background: var(--green); color: var(--on-green); box-shadow: 0 4px 0 var(--green-shadow); }
+.lv2 { background: var(--mid); color: var(--on-green); box-shadow: 0 4px 0 var(--green); }
+.lv3 { background: var(--surface); color: var(--sel-ink); border-color: var(--mid); }
+.lv4 { background: var(--surface); color: var(--muted); border-color: var(--line-strong); }
+.row2 { display: flex; gap: 10px; flex: 0 0 auto; }
+.beat { flex: 1 1 0; height: 56px; border-radius: 18px; border: 0; background: var(--blue); color: var(--on-blue);
+  font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.cheer { flex: 0 0 104px; height: 56px; border-radius: 18px; border: 2px solid var(--rose); background: var(--surface); color: var(--rose-ink);
+  font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.score { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 16px; padding: 6px 8px 6px 14px; }
+.step { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--bg); font-size: 22px; font-weight: 700; }
+.strokes { font-family: var(--font-display); font-size: 24px; font-weight: 700; min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.textbtn { border: 0; background: none; color: var(--muted); font-weight: 600; font-size: 14px; height: 40px; padding: 0 10px;
+  display: inline-flex; align-items: center; gap: 4px; }
+.primary { height: 52px; border-radius: 16px; border: 0; background: var(--green); color: var(--on-green); font-family: var(--font-display);
+  font-weight: 700; font-size: 18px; padding: 0 16px; box-shadow: 0 3px 0 var(--green-shadow); }
+.secondary { height: 52px; border-radius: 16px; border: 2px solid var(--mid); background: var(--surface); color: var(--sel-ink);
+  font-family: var(--font-display); font-weight: 700; font-size: 17px; padding: 0 16px; }
+.foot { display: flex; gap: 10px; flex: 0 0 auto; }
+.foot > * { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 0 8px; font-size: clamp(15px, 4.4vw, 17px); }
+
+/* Clubs */
+.clubgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(56px, 1fr); gap: 10px; }
+.club { border-radius: 20px; border: 2px solid var(--line); background: var(--surface); box-shadow: 0 3px 0 var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; max-height: 120px; }
+.club b { font-family: var(--font-display); font-size: clamp(20px, 6.6vw, 26px); }
+.club small { font-size: 11px; font-weight: 600; }
+.club.last { background: var(--gold); color: var(--on-gold); border-color: var(--gold-shadow); box-shadow: 0 3px 0 var(--gold-shadow); }
+
+/* Club page */
+.msg { background: var(--gold); color: var(--on-gold); border: 0; border-radius: 20px; padding: 12px 16px; text-align: left;
+  display: flex; flex-direction: column; gap: 4px; box-shadow: 0 4px 0 var(--gold-shadow); flex: 0 0 auto; }
+.msg b { font-family: var(--font-display); font-size: clamp(19px, 6vw, 23px); line-height: 1.15; }
+.msg span { font-size: clamp(15px, 4.6vw, 18px); font-weight: 600; line-height: 1.3; }
+.label { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; flex: 0 0 auto; }
+.label small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(44px, 1fr); gap: 8px; }
+.tag { border-radius: 999px; border: 2px solid var(--mid); background: var(--surface); font-weight: 600; font-size: clamp(14px, 4.3vw, 16px);
+  line-height: 1.15; padding: 0 10px; max-height: 60px; }
+.tag.on { background: var(--sel); color: var(--sel-ink); border-color: var(--green); font-weight: 700; }
+.ranges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: 0 0 auto; }
+.range { height: 52px; border-radius: 14px; border: 2px solid var(--mid); background: var(--surface); font-family: var(--font-display);
+  font-weight: 700; font-size: clamp(14px, 4.3vw, 17px); }
+.range.skip { border: 1px solid var(--line-strong); color: var(--muted); font-family: var(--font-body); font-weight: 600; }
+.hio { align-self: center; border: 0; background: none; color: var(--red); font-weight: 700; font-size: 14px; height: 36px; text-decoration: underline; }
+
+/* Partners */
+.beatgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.beatbtn { height: 92px; border-radius: 20px; border: 2px solid var(--line-strong); background: var(--surface);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.beatbtn b { font-family: var(--font-display); font-size: 32px; line-height: 1; }
+.beatbtn span { font-size: 14px; font-weight: 700; }
+.beatbtn.mid { background: var(--blue); color: var(--on-blue); border-color: var(--blue); box-shadow: 0 4px 0 var(--blue-shadow); }
+.beatbtn.all { background: var(--gold); color: var(--on-gold); border-color: var(--gold); box-shadow: 0 4px 0 var(--gold-shadow); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+
+/* Celebration */
+.cele { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  padding: 24px max(20px, env(safe-area-inset-left, 0px)) 20px max(20px, env(safe-area-inset-right, 0px)); overflow: hidden; }
+.cele.green { background: #14532D; color: #FFFFFF; }
+.cele.red { background: var(--red); color: #FFFFFF; }
+.badge { width: clamp(96px, 30vw, 128px); aspect-ratio: 1; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 12px rgba(232,179,60,0.25); margin-top: clamp(8px, 6vh, 48px); flex: 0 0 auto; }
+.cele.red .badge { background: var(--red-gold); box-shadow: 0 0 0 12px rgba(242,193,78,0.3), 0 0 0 26px rgba(242,193,78,0.15); }
+.cele h1 { font-size: clamp(30px, 10vw, 42px); line-height: 1.05; }
+.cele.red h1 { color: var(--red-gold); font-size: clamp(40px, 13vw, 54px); }
+.kind { background: var(--gold); color: #14281C; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+.moment { font-size: clamp(18px, 5.6vw, 22px); font-weight: 700; line-height: 1.3; max-width: 34ch; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip { background: rgba(255,255,255,0.14); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 600; }
+.cele .actions { margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.cele .keep { height: 60px; border-radius: 20px; border: 0; background: #FFFFFF; color: #14532D; font-family: var(--font-display); font-size: 21px; font-weight: 700; }
+.cele.red .keep { background: var(--red-gold); color: #5A0B0D; }
+.cele .small { display: flex; gap: 10px; }
+.cele .small button { flex: 1 1 0; height: 46px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.55); background: transparent; color: #FFFFFF; font-weight: 600; }
+.cele .note { font-size: 12px; color: rgba(255,255,255,0.8); }
+.confetti { position: absolute; top: -12px; width: 10px; height: 6px; border-radius: 2px; animation: fall 2.6s ease-in forwards; pointer-events: none; }
+@keyframes fall { to { transform: translateY(105vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* Recap / stats */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: 0 0 auto; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 6px; text-align: center; }
+.tile b { display: block; font-family: var(--font-display); font-size: 26px; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.hero { background: var(--gold); color: var(--on-gold); border-radius: 18px; padding: 12px 14px; flex: 0 0 auto; }
+.hero b { font-family: var(--font-display); font-size: 20px; display: block; }
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 2px 12px; }
+.li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.li:last-child { border-bottom: 0; }
+
+/* Scorecard on screen 1 */
+.holesub { display: block; font-size: 15px; color: var(--muted); font-weight: 600; white-space: nowrap; line-height: 1.2; }
+.scard { flex: 0 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
+.schead { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.sctitle { font-size: 14px; color: var(--muted); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sctitle b { color: var(--text); font-family: var(--font-display); font-size: 16px; }
+.scard .step { width: 40px; height: 40px; }
+.scgrid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)) 50px; gap: 3px; }
+.hb { border: 1px solid var(--line); border-radius: 7px; display: flex; flex-direction: column; align-items: center; padding: 2px 0 1px; line-height: 1.15; font-variant-numeric: tabular-nums; min-width: 0; }
+.hb .n { font-size: 9px; font-weight: 700; color: var(--muted); }
+.hb .p { font-size: 11px; font-weight: 600; color: var(--muted); }
+.hb .s { font-size: 15px; font-weight: 700; font-family: var(--font-display); min-height: 17px; }
+.hb .d { font-size: 10px; font-weight: 700; min-height: 12px; color: var(--muted); }
+.hb .d.under { color: var(--mid); }
+.hb.cur { border: 2px solid var(--green); background: var(--sel); color: var(--sel-ink); }
+.hb.tot { background: var(--bg); justify-content: center; }
+.hb.tot .s { font-size: 18px; }
+.sclabel { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.seg.tees button { height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.seg.tees small { font-size: 11px; font-weight: 600; opacity: 0.8; }
+
+/* Short screens (e.g. inside the Claude app, or with the scorecard on): tighten so nothing overlaps */
+/* Fit check (fitScreen) adds .tight, then .tighter, when a main screen doesn't fit (works inside the Claude app too) */
+#app.tight { gap: 7px; padding-block: 8px 10px; }
+#app.tight .title { font-size: clamp(20px, 6.2vw, 24px); }
+#app.tight .hole { font-size: 23px; }
+#app.tight .holesub { font-size: 14px; }
+#app.tight .levels { gap: 7px; }
+#app.tight .lv { border-radius: 16px; }
+#app.tight .beat, #app.tight .cheer, #app.tight .oops { height: 48px; }
+#app.tight .foot .primary, #app.tight .foot .secondary { height: 46px; }
+#app.tight .scard { padding: 4px 6px; gap: 3px; }
+#app.tight .scard .step { width: 34px; height: 34px; font-size: 19px; }
+#app.tight .scard .strokes { font-size: 20px; }
+#app.tight .hb { padding: 1px 0 0; line-height: 1.05; }
+#app.tight .hb .s { font-size: 13px; min-height: 14px; }
+#app.tight .hb .d { min-height: 10px; }
+#app.tighter { gap: 5px; padding-block: 6px 8px; }
+#app.tighter .lv { min-height: 30px; font-size: clamp(15px, 4.8vw, 19px); }
+#app.tighter .levels { gap: 5px; }
+#app.tighter .title { font-size: 19px; }
+#app.tighter .bar { min-height: 40px; }
+#app.tighter .beat, #app.tighter .cheer, #app.tighter .oops { height: 44px; }
+#app.tighter .foot .primary, #app.tighter .foot .secondary { height: 44px; }
+
+/* Behind-the-scenes screens may scroll (main screens never do) */
+#app.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#app.scroll > * { flex-shrink: 0; }
+button.li { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; align-items: center; }
+button.li:last-child { border-bottom: 0; }
+.li .go { color: var(--mid); font-weight: 700; }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sc { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.sc th { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 4px; background: var(--bg); }
+.sc td { text-align: center; padding: 7px 4px; border-top: 1px solid var(--line); }
+.sc tr.sum td { font-weight: 700; background: var(--bg); }
+.sc .under { color: var(--mid); font-weight: 700; }
+.holebox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+.holebox h3 { margin: 0; font-family: var(--font-display); font-size: 15px; }
+.holebox div { font-size: 14px; }
+.holebox .bad { color: var(--rose-ink); }
+
+/* Oops (track everything) */
+.oops { flex: 0 0 88px; height: 56px; border-radius: 18px; border: 2px dashed var(--line-strong); background: var(--surface); color: var(--muted);
+  font-weight: 700; font-size: 16px; }
+.misses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(48px, 1fr); gap: 10px; }
+.miss { border-radius: 16px; border: 2px solid var(--line-strong); background: var(--surface); font-weight: 700; font-size: clamp(16px, 4.8vw, 19px); padding: 0 8px; }
+.cele.calm { background: #33475B; color: #FFFFFF; }
+.cele.calm .badge { background: #8FB3D1; box-shadow: 0 0 0 12px rgba(143,179,209,0.25); }
+.cele.calm .kind { background: #8FB3D1; }
+.cele.calm .keep { color: #33475B; }
+.li span:last-child { font-weight: 700; text-align: right; }
+.barrow { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; font-size: 14px; padding: 6px 0; }
+.track { height: 10px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+.fill { height: 100%; background: var(--mid); border-radius: 999px; }
+.banner { background: var(--sel); color: var(--sel-ink); border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; flex: 0 0 auto; }
+
+/* Start + settings */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label, .field .lbl { font-size: 13px; font-weight: 600; color: var(--muted); }
+.input { height: 50px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); padding: 0 14px; font-size: 17px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.seg button { height: 46px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; }
+.seg button.on { background: var(--green); color: var(--on-green); border-color: var(--green); }
+.chiprow { display: flex; flex-wrap: wrap; gap: 6px; }
+.chiprow button { height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); font-size: 14px; font-weight: 600; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px; flex: 0 0 auto; }
+.tabs button { height: 40px; border-radius: 10px; border: 0; background: none; font-weight: 600; font-size: 13px; }
+.tabs button.on { background: var(--green); color: var(--on-green); }
+.setlist { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.setbtn { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); text-align: left; padding: 6px 12px;
+  display: flex; flex-direction: column; justify-content: center; }
+.setbtn b { font-family: var(--font-display); font-size: 15px; }
+.setbtn span { font-size: 12px; color: var(--muted); }
+.setbtn.on { background: var(--gold-soft); border: 2px solid var(--gold-shadow); }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
+.toggle:last-child { border-bottom: 0; }
+.switch { width: 58px; height: 34px; border-radius: 999px; border: 0; background: var(--line-strong); position: relative; flex: 0 0 auto; }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; transition: left .15s; }
+.switch.on { background: var(--green); }
+.switch.on::after { left: 28px; }
+.bag { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bag button { height: 52px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface); font-family: var(--font-display); font-weight: 700; }
+.bag button.on { background: var(--green); color: var(--on-green); border-color: var(--green); }
+.sheet { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: flex-end; z-index: 5; }
+.sheet .panel { width: 100%; background: var(--bg); border-radius: 22px 22px 0 0; padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 10px; }
+.sheet .panel button { height: 54px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 16px; text-align: left; padding: 0 16px; }
+.sheet .panel button.danger { color: var(--rose-ink); border-color: var(--rose); }
+</style>
+</head>
+<body>
+
+<div id="app" aria-live="polite"></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- reference data ---------- */
+const LEVELS = ['ABSOLUTELY AWESOME', 'GREAT SHOT', 'REALLY GOOD', 'SOLID', 'DECENT SHOT'];
+const LEVEL_TITLES = ['ABSOLUTELY AWESOME!', 'GREAT SHOT!', 'REALLY GOOD!', 'SOLID!', 'DECENT SHOT!'];
+const LEVEL_WORDS = ['absolutely awesome', 'great', 'really good', 'solid', 'decent'];
+const BUTTON_SETS = [
+  ['Classic', ['ABSOLUTELY AWESOME!', 'GREAT SHOT', 'REALLY GOOD', 'SOLID', 'DECENT SHOT']],
+  ['Hype', ['TOUR PRO!', 'PURE', 'DIALED IN', 'NICE ONE', "THAT'LL PLAY"]],
+  ['Stars', ['★★★★★', '★★★★', '★★★', '★★', '★']],
+  ['Icons', ['ON FIRE', 'BULLSEYE', 'THUMBS UP', 'CHECK', 'SMILE']],
+  ['Medals', ['TROPHY', 'GOLD', 'SILVER', 'BRONZE', 'RIBBON']],
+  ['Beginner', ['WOW!', 'YES!', 'NICE!', 'GOOD', 'OKAY']],
+  ['Commentator', ['SHOT OF THE DAY!', 'BRILLIANT', 'LOVELY STRIKE', 'WELL PLAYED', 'PLAYABLE']],
+  ['Numbers', ['10', '8', '6', '4', '2']],
+  ['Colours', ['GOLD', 'GREEN', 'BLUE', 'TEAL', 'GREY']],
+  ['Weather', ['LIGHTNING!', 'SUNSHINE', 'CLEAR SKIES', 'LIGHT BREEZE', 'CLOUDY']]
+];
+
+// Starting distance bands are typical average-golfer carries (an estimate, not measured).
+const CLUBS = [
+  { id: 'D', short: 'Driver', name: 'Driver', yd: [180, 20], pool: 'driver', tags: ['Fairway found', 'Threaded it', 'Carried the bunker', 'Longest in group', 'Dead straight', 'Pure contact', 'Great tempo', 'Big roll'] },
+  { id: '3W', short: '3W', name: '3-Wood', yd: [160, 20], pool: 'wood', tags: ['Off the deck', 'Off the tee', 'On in two', 'Fairway found', 'Dead straight', 'Pure contact', 'Great tempo', 'Laid up smart'] },
+  { id: '5W', short: '5W', name: '5-Wood', yd: [150, 15], pool: 'wood', tags: ['Off the deck', 'High and soft', 'On in two', 'Fairway found', 'Dead straight', 'Pure contact', 'Great tempo', 'Laid up smart'] },
+  { id: 'HY', short: 'Hybrid', name: 'Hybrid', yd: [140, 15], pool: 'hybrid', tags: ['Off the deck', 'Out of the rough', 'Green from 150+', 'Dead straight', 'High and soft', 'Pure contact', 'Punched out of trees', 'Laid up smart'] },
+  { id: '4i', short: '4i', name: '4-Iron', yd: [140, 15], pool: 'longiron', tags: ['Green from 150+', 'Pin high', 'Out of the rough', 'Into the wind', 'Pure contact', 'Shaped it', 'Took a divot', 'Punched out of trees'] },
+  { id: '5i', short: '5i', name: '5-Iron', yd: [130, 15], pool: 'longiron', tags: ['Green from 150+', 'Pin high', 'Out of the rough', 'Into the wind', 'Pure contact', 'Shaped it', 'Took a divot', 'Punched out of trees'] },
+  { id: '6i', short: '6i', name: '6-Iron', yd: [120, 15], pool: 'midiron', tags: ['On the green!', 'Pin high', 'Out of the rough', 'Into the wind', 'Pure contact', 'Shaped it', 'Took a divot', 'Punched out of trees'] },
+  { id: '7i', short: '7i', name: '7-Iron', yd: [110, 15], pool: 'midiron', tags: ['On the green!', 'Birdie look', 'Par look', 'Pin high', 'Out of the rough', 'Pure contact', 'Shaped it', 'Over the water'] },
+  { id: '8i', short: '8i', name: '8-Iron', yd: [100, 15], pool: 'shortiron', tags: ['On the green!', 'Birdie look', 'Par look', 'Pin high', 'Out of the rough', 'Pure contact', 'Backspin', 'Over the water'] },
+  { id: '9i', short: '9i', name: '9-Iron', yd: [90, 15], pool: 'shortiron', tags: ['On the green!', 'Birdie look', 'Par look', 'Pin high', 'Backspin', 'Pure contact', 'Over the trees', 'Over the water'] },
+  { id: 'PW', short: 'PW', name: 'Pitching Wedge', yd: [70, 15], pool: 'wedge', tags: ['On the green!', 'Birdie look', 'Par look', 'Chip to tap-in', 'Backspin', 'Pin high', 'Bump and run', 'Over the bunker'] },
+  { id: 'GW', short: 'GW', name: 'Gap Wedge', yd: [55, 15], pool: 'wedge', tags: ['On the green!', 'Birdie look', 'Par look', 'Chip to tap-in', 'Backspin', 'Pin high', 'Bump and run', 'Over the bunker'] },
+  { id: 'SW', short: 'SW', name: 'Sand Wedge', yd: [40, 15], pool: 'sandwedge', tags: ['Out of bunker first try', 'Bunker shot close', 'Flop shot', 'Chip to tap-in', 'Up and down chance', 'Soft landing', 'Backspin', 'Over the bunker'] },
+  { id: 'LW', short: 'LW', name: 'Lob Wedge', yd: [25, 15], pool: 'sandwedge', tags: ['Out of bunker first try', 'Bunker shot close', 'Flop shot', 'Chip to tap-in', 'Up and down chance', 'Soft landing', 'Backspin', 'Over the bunker'] },
+  { id: 'PT', short: 'Putter', name: 'Putter', putter: true, pool: 'putter', tags: ['Holed it!', 'Great lag', 'Read the break', 'Clutch short one', 'Perfect speed', 'One-putt', 'No three-putt', 'Long one dropped'] }
+];
+const DEFAULT_BAG = ['D', '3W', '5W', 'HY', '5i', '6i', '7i', '8i', '9i', 'PW', 'SW', 'PT'];
+/* Known courses, Kelowna area. Pars from published scorecards (at least 2 sources agree per course; checked 2026-11-28/29).
+   Split sources (majority/club used): Kelowna G&CC H10/H18, Shadow Ridge H2/H14, Shannon Lake H1/H14, Okanagan Quail H18 (par 3 since 2022),
+   Kelowna Springs back nine (2 sources only). No club's own printed card was read. */
+const COURSE_BOOK = [
+  { name: 'Black Mountain', place: 'Kelowna, BC', match: /black\s*mountain/i,
+    pars: [4, 5, 4, 3, 4, 5, 3, 5, 3, 4, 3, 5, 3, 4, 4, 4, 3, 5] },
+  { name: "Gallagher's Canyon: Canyon", place: 'Kelowna, BC', match: /gallagher(?!.*pinnacle)/i,
+    pars: [4, 4, 3, 4, 4, 5, 4, 3, 5, 5, 4, 5, 3, 4, 4, 3, 4, 4] },
+  { name: "Gallagher's Canyon: Pinnacle (9)", place: 'Kelowna, BC', match: /pinnacle/i,
+    pars: [4, 3, 3, 4, 3, 4, 3, 4, 4] },
+  { name: 'Harvest Golf Club', place: 'Kelowna, BC', match: /harvest/i,
+    pars: [4, 5, 4, 3, 4, 3, 4, 4, 5, 4, 3, 4, 4, 5, 4, 3, 4, 5] },
+  { name: 'Kelowna Golf & Country Club', place: 'Kelowna, BC', match: /kelowna\s*(golf|g\s*&\s*cc)|kgcc/i,
+    pars: [5, 3, 4, 4, 4, 5, 4, 4, 3, 4, 4, 5, 3, 4, 3, 5, 3, 5] },
+  { name: 'Kelowna Springs', place: 'Kelowna, BC', match: /kelowna\s*springs/i,
+    pars: [4, 4, 4, 3, 5, 4, 4, 3, 4, 4, 4, 4, 3, 4, 5, 3, 4, 5] },
+  { name: 'McCulloch Orchard Greens (9)', place: 'Kelowna, BC', match: /mcculloch/i,
+    pars: [3, 3, 3, 4, 4, 3, 3, 4, 5] },
+  { name: 'Michaelbrook Ranch', place: 'Kelowna, BC', match: /michael\s*brook/i,
+    pars: [4, 3, 3, 4, 3, 4, 3, 3, 4, 3, 3, 4, 3, 4, 3, 4, 4, 4] },
+  { name: 'Mission Creek', place: 'Kelowna, BC', match: /mission\s*creek/i,
+    pars: [3, 4, 4, 3, 4, 3, 4, 3, 4, 3, 3, 3, 3, 4, 4, 3, 3, 3] },
+  { name: 'Okanagan Golf Club: Bear', place: 'Kelowna, BC', match: /\bbear\b/i,
+    pars: [4, 4, 4, 3, 4, 3, 5, 4, 5, 4, 3, 4, 5, 3, 4, 4, 4, 5] },
+  { name: 'Okanagan Golf Club: Quail', place: 'Kelowna, BC', match: /quail/i,
+    pars: [4, 5, 4, 3, 4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5, 3] },
+  { name: 'Shadow Ridge', place: 'Kelowna, BC', match: /shadow\s*ridge/i,
+    pars: [4, 5, 4, 3, 4, 3, 4, 4, 4, 4, 4, 3, 5, 4, 4, 5, 4, 3] },
+  { name: 'Shannon Lake', place: 'West Kelowna, BC', match: /shannon/i,
+    pars: [4, 3, 5, 3, 5, 4, 3, 4, 4, 4, 4, 4, 5, 3, 4, 3, 4, 4] },
+  { name: 'Sunset Ranch', place: 'Kelowna, BC', match: /sunset\s*ranch/i,
+    pars: [5, 4, 4, 4, 3, 4, 5, 3, 4, 5, 4, 3, 4, 4, 3, 5, 3, 5] },
+  { name: 'Tower Ranch', place: 'Kelowna, BC', match: /tower\s*ranch/i,
+    pars: [4, 5, 4, 5, 3, 4, 3, 4, 4, 4, 4, 3, 4, 3, 5, 4, 5, 4] },
+  { name: 'Two Eagles', place: 'West Kelowna, BC', match: /two\s*eagles/i,
+    pars: [4, 3, 4, 3, 4, 3, 3, 5, 3, 3, 5, 3, 4, 4, 3, 4, 3, 4] }
+];
+const findCourse = (name) => COURSE_BOOK.find((c) => c.name === name) || COURSE_BOOK.find((c) => c.match.test(name || '')) || null;
+const parOf = (r, h) => (r && r.pars ? r.pars[h - 1] : null);
+const sumPars = (ps) => ps.reduce((a, b) => a + b, 0);
+/* 18-hole course on a 9-hole round = front nine; 9-hole course on an 18-hole round = played twice. */
+function parsFor(k, holes) {
+  if (!k) return null;
+  let p = k.pars.slice();
+  while (p.length < holes) p = p.concat(k.pars);
+  return p.slice(0, holes);
+}
+function foundText(name) {
+  const k = findCourse(name);
+  if (!k) return '';
+  const split = k.pars.length === 18 ? ' (out ' + sumPars(k.pars.slice(0, 9)) + ', in ' + sumPars(k.pars.slice(9)) + ')' : ' for 9 holes';
+  return k.name + ', ' + k.place + '. Par ' + sumPars(k.pars) + split + '. Par is filled in for every hole.';
+}
+/* Total strokes and how far over or under par, counting only the holes that have a score. */
+function vsPar(r) {
+  const scored = Object.keys(r.scores || {}).map(Number);
+  const strokes = scored.reduce((a, h) => a + r.scores[h], 0);
+  const diff = r.pars && scored.length ? strokes - sumPars(scored.map((h) => r.pars[h - 1] || 0)) : null;
+  return { strokes, diff, n: scored.length };
+}
+const vsText = (d) => (d === 0 ? 'Even par' : Math.abs(d) + (d > 0 ? ' over par' : ' under par'));
+/* Tees per course, longest first: hole-by-hole yards from published scorecards (GolfPass, 18Birdies, GolfBC, AllSquareGolf,
+   Offcourse, Golfify; checked 2026-11-29: every tee's holes add up to its card total). Most tees have one source; no club card read.
+   Black Mountain and Shadow Ridge each have a second, different card online (Shadow Ridge's also differs in par on 2 and 14). */
+const COURSE_TEES = {
+  "Kelowna Golf & Country Club": [{ name: "Gold", yards: [509, 165, 341, 420, 384, 524, 269, 378, 175, 436, 347, 552, 178, 373, 183, 504, 149, 452] }, { name: "Gold/Silver", yards: [509, 136, 317, 420, 370, 495, 269, 352, 175, 422, 347, 539, 151, 343, 183, 504, 149, 452] }, { name: "Silver", yards: [475, 136, 317, 377, 370, 495, 260, 352, 155, 422, 337, 539, 151, 343, 156, 486, 138, 435] }, { name: "Silver/Bronze", yards: [475, 115, 317, 340, 320, 495, 260, 309, 155, 422, 337, 467, 141, 343, 143, 424, 138, 299] }, { name: "Bronze", yards: [436, 115, 286, 340, 320, 446, 239, 309, 128, 415, 330, 467, 141, 282, 143, 424, 130, 299] }, { name: "Bronze/Orange", yards: [351, 115, 210, 340, 281, 371, 239, 309, 128, 386, 257, 408, 141, 282, 105, 369, 130, 299] }, { name: "Orange", yards: [351, 100, 210, 243, 281, 371, 230, 278, 111, 386, 257, 408, 125, 224, 105, 369, 81, 293] }],
+  "Gallagher's Canyon: Canyon": [{ name: "Tour", yards: [434, 337, 175, 401, 420, 524, 399, 197, 505, 511, 414, 520, 197, 443, 350, 218, 409, 348] }, { name: "Tour/Canyon", yards: [434, 337, 151, 382, 398, 524, 360, 197, 505, 511, 387, 509, 166, 443, 339, 218, 384, 348] }, { name: "Canyon", yards: [416, 324, 151, 382, 398, 501, 360, 180, 492, 495, 387, 509, 166, 417, 339, 196, 384, 337] }, { name: "Canyon/Mountain", yards: [407, 324, 151, 382, 378, 501, 342, 142, 492, 495, 363, 452, 166, 381, 339, 164, 350, 337] }, { name: "Mountain", yards: [407, 304, 143, 372, 378, 496, 342, 142, 482, 480, 363, 452, 152, 381, 339, 164, 350, 337] }, { name: "Mountain/Ponderosa", yards: [407, 304, 135, 364, 337, 496, 342, 137, 407, 433, 363, 452, 148, 381, 300, 164, 320, 337] }, { name: "Ponderosa", yards: [402, 281, 135, 364, 337, 421, 328, 137, 407, 433, 343, 421, 148, 361, 300, 138, 320, 298] }],
+  "Gallagher's Canyon: Pinnacle (9)": [{ name: "Blue", yards: [353, 143, 118, 274, 106, 283, 132, 282, 286] }, { name: "White/Blue", yards: [338, 122, 103, 267, 106, 262, 124, 266, 274] }, { name: "White", yards: [338, 122, 103, 267, 97, 262, 124, 266, 274] }],
+  "Black Mountain": [{ name: "Black", yards: [363, 578, 395, 224, 372, 487, 211, 509, 215, 344, 182, 534, 234, 365, 352, 323, 219, 501] }, { name: "Black/Blue", yards: [363, 578, 395, 180, 372, 487, 176, 509, 182, 344, 154, 534, 210, 365, 352, 323, 191, 501] }, { name: "Blue", yards: [315, 534, 377, 180, 311, 459, 176, 446, 182, 314, 154, 501, 210, 341, 337, 307, 191, 484] }, { name: "Blue/White", yards: [315, 498, 334, 180, 311, 459, 153, 407, 146, 314, 154, 467, 149, 313, 337, 307, 191, 455] }, { name: "White", yards: [272, 498, 334, 138, 283, 441, 153, 407, 146, 281, 124, 467, 149, 313, 316, 291, 164, 455] }, { name: "White/Red", yards: [272, 450, 259, 138, 238, 412, 153, 407, 112, 281, 124, 408, 128, 293, 316, 263, 164, 429] }, { name: "Red", yards: [234, 450, 259, 118, 238, 412, 117, 317, 112, 272, 108, 408, 128, 293, 288, 263, 128, 429] }],
+  "Harvest Golf Club": [{ name: "Black", yards: [425, 579, 397, 203, 400, 194, 426, 378, 565, 425, 169, 433, 382, 508, 419, 186, 498, 522] }, { name: "Black/Blue", yards: [398, 551, 397, 203, 400, 174, 393, 378, 565, 399, 169, 419, 382, 508, 379, 181, 463, 522] }, { name: "Blue", yards: [398, 551, 369, 170, 364, 174, 393, 341, 530, 399, 142, 419, 350, 468, 379, 181, 463, 479] }, { name: "Blue/White", yards: [382, 551, 369, 165, 318, 174, 359, 341, 530, 364, 142, 384, 350, 468, 356, 151, 427, 479] }, { name: "White", yards: [382, 531, 353, 165, 318, 160, 359, 308, 495, 364, 128, 384, 324, 423, 356, 151, 427, 437] }, { name: "Green", yards: [351, 475, 312, 128, 280, 126, 350, 273, 454, 329, 115, 346, 259, 397, 323, 127, 407, 402] }],
+  "Okanagan Golf Club: Quail": [{ name: "Gold", yards: [343, 540, 343, 229, 370, 522, 227, 426, 441, 335, 170, 543, 397, 309, 231, 403, 545, 202] }, { name: "Black", yards: [314, 512, 308, 194, 325, 485, 201, 389, 396, 303, 140, 523, 378, 286, 189, 391, 515, 167] }, { name: "Black/Silver", yards: [314, 512, 308, 154, 325, 443, 171, 347, 348, 277, 140, 523, 378, 286, 134, 352, 484, 167] }, { name: "Silver", yards: [245, 476, 268, 154, 288, 443, 171, 347, 348, 277, 112, 448, 357, 255, 134, 352, 484, 157] }, { name: "Silver/Red", yards: [245, 476, 244, 154, 288, 419, 133, 347, 293, 277, 112, 448, 300, 255, 117, 324, 453, 125] }, { name: "Red", yards: [219, 435, 244, 124, 233, 419, 133, 315, 293, 206, 87, 368, 300, 209, 117, 324, 453, 125] }],
+  "Okanagan Golf Club: Bear": [{ name: "Gold", yards: [367, 432, 420, 165, 358, 151, 541, 315, 524, 450, 187, 377, 531, 211, 388, 441, 447, 547] }, { name: "Black", yards: [349, 406, 401, 151, 330, 135, 515, 296, 500, 427, 165, 361, 503, 180, 370, 414, 427, 532] }, { name: "Black/Silver", yards: [349, 373, 345, 151, 330, 135, 431, 296, 500, 399, 165, 361, 503, 120, 370, 377, 406, 509] }, { name: "Silver", yards: [302, 373, 345, 136, 307, 105, 431, 215, 406, 399, 151, 330, 481, 120, 349, 377, 406, 509] }, { name: "Silver/Red", yards: [302, 373, 345, 136, 307, 105, 431, 215, 406, 376, 128, 297, 432, 88, 320, 352, 362, 495] }, { name: "Red", yards: [255, 331, 319, 112, 232, 80, 357, 186, 378, 376, 128, 297, 432, 88, 320, 352, 362, 495] }],
+  "Tower Ranch": [{ name: "Gold", yards: [423, 565, 395, 535, 153, 487, 208, 387, 392, 419, 372, 199, 408, 244, 520, 476, 583, 446] }, { name: "Blue", yards: [401, 536, 356, 505, 131, 461, 191, 360, 366, 393, 356, 173, 378, 220, 493, 451, 563, 423] }, { name: "Blue/White", yards: [401, 517, 356, 476, 131, 437, 191, 334, 366, 360, 356, 142, 378, 183, 493, 426, 563, 394] }, { name: "White", yards: [368, 517, 315, 476, 108, 437, 165, 334, 339, 360, 329, 142, 363, 183, 474, 426, 533, 394] }, { name: "Red", yards: [341, 477, 281, 446, 91, 401, 132, 313, 263, 320, 269, 100, 265, 146, 420, 365, 497, 362] }],
+  "Sunset Ranch": [{ name: "Black", yards: [512, 360, 379, 334, 161, 406, 546, 132, 449, 525, 362, 175, 286, 378, 200, 551, 195, 549] }, { name: "Black/Blue", yards: [491, 360, 379, 319, 161, 395, 546, 125, 431, 525, 362, 166, 286, 367, 200, 509, 190, 549] }, { name: "Blue", yards: [491, 346, 365, 319, 149, 395, 485, 125, 431, 520, 355, 166, 275, 367, 196, 509, 190, 523] }, { name: "Blue/White", yards: [491, 346, 318, 300, 136, 395, 485, 125, 431, 475, 355, 166, 275, 350, 175, 509, 171, 505] }, { name: "White", yards: [449, 320, 318, 300, 136, 374, 434, 105, 431, 475, 306, 146, 268, 350, 175, 431, 171, 505] }, { name: "White/Red", yards: [449, 255, 318, 300, 102, 374, 434, 105, 354, 455, 306, 133, 212, 350, 175, 431, 171, 397] }, { name: "Red", yards: [407, 255, 305, 300, 102, 331, 427, 105, 354, 455, 236, 133, 212, 288, 172, 425, 151, 397] }],
+  "Kelowna Springs": [{ name: "Blue", yards: [379, 370, 381, 170, 572, 331, 297, 153, 402, 388, 342, 333, 165, 377, 508, 179, 408, 501] }, { name: "Blue/White", yards: [379, 330, 381, 170, 520, 331, 297, 132, 376, 361, 300, 333, 165, 347, 508, 148, 382, 501] }, { name: "White", yards: [359, 330, 323, 143, 520, 307, 280, 132, 376, 361, 300, 307, 140, 347, 462, 148, 382, 465] }, { name: "White/Red", yards: [335, 330, 301, 143, 492, 307, 280, 132, 354, 338, 300, 307, 118, 331, 436, 129, 353, 465] }, { name: "Red", yards: [335, 312, 301, 121, 492, 288, 244, 111, 354, 338, 279, 281, 118, 331, 436, 129, 353, 402] }, { name: "Orange", yards: [258, 243, 208, 121, 403, 288, 244, 111, 282, 266, 279, 281, 118, 242, 373, 129, 294, 334] }],
+  "Shadow Ridge": [{ name: "Championship", yards: [355, 535, 430, 165, 420, 175, 402, 426, 299, 350, 337, 155, 500, 450, 346, 488, 395, 195] }, { name: "White", yards: [346, 496, 420, 150, 408, 155, 390, 409, 294, 342, 313, 145, 485, 438, 341, 466, 378, 185] }, { name: "White/Red", yards: [346, 456, 420, 150, 367, 105, 390, 351, 276, 342, 313, 112, 455, 327, 341, 466, 378, 140] }, { name: "Red", yards: [337, 456, 420, 135, 367, 105, 347, 351, 276, 318, 255, 112, 455, 327, 322, 406, 364, 140] }],
+  "Mission Creek": [{ name: "Blue", yards: [125, 300, 375, 227, 306, 162, 277, 117, 279, 212, 190, 153, 152, 270, 237, 207, 124, 160] }, { name: "White", yards: [116, 290, 367, 185, 293, 147, 259, 110, 269, 201, 162, 130, 147, 262, 227, 201, 115, 155] }, { name: "Red", yards: [110, 280, 353, 173, 282, 106, 226, 105, 243, 189, 150, 108, 139, 179, 217, 195, 107, 145] }],
+  "McCulloch Orchard Greens (9)": [{ name: "Blue", yards: [112, 103, 133, 210, 357, 120, 137, 358, 553] }, { name: "Red", yards: [102, 93, 110, 156, 329, 100, 122, 329, 532] }, { name: "Yellow", yards: [87, 84, 83, 109, 274, 58, 99, 302, 475] }],
+  "Shannon Lake": [{ name: "Blue", yards: [425, 136, 520, 182, 550, 423, 182, 405, 396, 323, 422, 260, 422, 180, 417, 157, 390, 331] }, { name: "Blue/White", yards: [407, 136, 489, 182, 550, 393, 169, 347, 368, 323, 399, 260, 422, 180, 367, 157, 390, 331] }, { name: "White", yards: [407, 126, 489, 175, 527, 393, 169, 347, 368, 297, 399, 242, 394, 152, 367, 147, 364, 318] }, { name: "Red/White", yards: [407, 115, 367, 132, 527, 372, 158, 307, 334, 297, 399, 232, 384, 135, 327, 147, 364, 305] }, { name: "Red", yards: [294, 115, 367, 132, 374, 372, 158, 307, 334, 246, 385, 232, 384, 135, 327, 137, 350, 305] }],
+  "Two Eagles": [{ name: "Black", yards: [325, 163, 334, 198, 343, 145, 176, 472, 155, 178, 528, 168, 334, 327, 160, 416, 180, 407] }, { name: "Black/White", yards: [325, 163, 276, 163, 343, 145, 150, 442, 155, 150, 507, 168, 286, 327, 160, 370, 180, 407] }, { name: "White", yards: [291, 143, 276, 163, 317, 113, 150, 442, 135, 150, 507, 155, 286, 297, 124, 370, 146, 382] }, { name: "Red", yards: [281, 133, 245, 125, 305, 102, 124, 358, 105, 107, 438, 88, 229, 280, 94, 322, 105, 344] }],
+  "Michaelbrook Ranch": [{ name: "Blue", yards: [288, 104, 181, 264, 142, 266, 129, 208, 221, 111, 146, 304, 94, 259, 119, 346, 243, 296] }, { name: "Red", yards: [269, 94, 163, 240, 124, 254, 120, 151, 213, 97, 104, 274, 78, 244, 110, 330, 230, 287] }]
+};
+const teesFor = (k) => (k && COURSE_TEES[k.name]) || [];
+function defaultTee(k) {
+  const tees = teesFor(k);
+  if (!tees.length) return -1;
+  const saved = (data.teePick || {})[k.name];
+  const i = tees.findIndex((t) => t.name === saved);
+  return i >= 0 ? i : Math.floor((tees.length - 1) / 2); // middle tee until the golfer picks one
+}
+const yardOf = (r, h) => (r && r.yards ? r.yards[h - 1] : null);
+function yardText(y) {
+  if (!y) return '';
+  return S().units === 'm' ? Math.round(y * 0.9144) + ' m' : y + ' yd'; // 1 yd = 0.9144 m exactly
+}
+function holeLine(r, h) {
+  const p = parOf(r, h), y = yardOf(r, h);
+  return (p ? ' · Par ' + p : '') + (y ? ' · ' + yardText(y) : '');
+}
+// Oops (track everything) is on unless the golfer hid it.
+const oopsOn = () => S().oops !== false;
+const clubById = (id) => CLUBS.find((c) => c.id === id) || CLUBS[0];
+
+// Rule (owner 2026-11-28): never claim a result the golfer hasn't entered. These pools praise the swing and the club only.
+const POOLS = {
+  driver: { h: ['The big dog is barking!', 'Grip it and rip it!', 'What a swing with the big stick!', 'Driver is dialed in!', "That's a confident drive!", 'Big swing, big smile!', 'You owned that tee shot!', 'Pure power off the tee!'],
+    n: ['Nothing feels better than a pure drive.', 'That swing had real power and control.', 'Keep that smooth tempo going.', 'You stepped up and swung with confidence.', 'The driver is the hardest club to love, and it loves you today.', "That's the swing you've been working for.", 'Remember how that one felt.', 'Tee shots like that make golf fun.'] },
+  wood: { h: ['Smooth {club}!', 'Pure strike!', 'Fairway wood magic!', 'Controlled power!', 'Sweet swing with the {club}!', 'Long club, great swing!', '{club} confidence!', "That's how to swing a {club}!"],
+    n: ['One of the hardest clubs in the bag, and you swung it well.', "You felt that one in your hands, didn't you?", 'Smooth tempo all the way through.', 'The {club} is turning into a go-to club.', 'Long clubs take patience, and you showed it.', 'That swing was balanced from start to finish.', "Easy power. That's the secret.", 'Keep trusting that swing.'] },
+  hybrid: { h: ['Hybrid hero!', 'Easy like Sunday!', 'Smooth contact!', 'Hybrid on fire!', 'Sweet hybrid swing!', 'Long iron killer!', 'Clean strike!', "That's the hybrid way!"],
+    n: ['Swept it clean. Exactly what this club is built for.', 'Hybrids make golf fun, and you just showed why.', 'That sound off the face says it all.', 'Keep reaching for this one.', 'Who needs a long iron with a swing like that?', 'Nice and smooth from start to finish.', 'Your confidence with this club is growing.', 'Remember that feeling.'] },
+  longiron: { h: ['Long iron, pure strike!', 'You tamed the {club}!', 'Crisp and clean!', 'Shot-maker!', 'Confidence club!', 'Ball first, then turf!', 'Great {club} swing!', 'Long iron love!'],
+    n: ['Plenty of golfers fear the {club}. Not you.', "That's a real iron strike.", "Felt like butter, didn't it?", 'One of the toughest irons, swung like a pro.', 'Keep swinging it just like that.', 'Long irons reward patience, and you were patient.', "That's the kind of swing you remember.", 'Great tempo on a tough club.'] },
+  midiron: { h: ['Crisp {club}!', 'Solid as a rock!', 'Middle iron magic!', 'Smooth tempo!', "That's how it's done!", 'Pure {club} strike!', 'Old reliable!', '{club} in a groove!'],
+    n: ["Ball first, then turf. That's a real golf shot.", 'Great contact, sweet swing.', 'This club is in a groove today.', 'No rush, all class.', 'A textbook {club} swing.', 'You believed in that one before you swung.', 'That one felt good off the face.', 'Keep that rhythm going.'] },
+  shortiron: { h: ['Dialed-in {club}!', 'Precision strike!', 'Short iron, big smile!', 'Laser focus!', 'Sweet {club}!', 'Touch and feel!', '{club} on point!', 'Great contact!'],
+    n: ['Your scoring clubs are heating up.', 'You picked a target and committed to it.', 'Beautiful swing.', 'Short irons reward a smooth swing, and you gave it one.', 'This is where good rounds are made.', 'That felt clean off the face.', 'Nice and relaxed through the ball.', 'Keep that tempo.'] },
+  wedge: { h: ['Wedge wizard!', 'Short game star!', 'Smooth and simple!', 'Precision wedge!', 'Sweet wedge swing!', 'Wedge confidence!', 'Great touch!', 'Nice {club}!'],
+    n: ['Short game wins rounds, and that was a beauty.', 'This is where strokes disappear.', 'No fuss, just a great swing.', 'Your distance control is coming along.', 'Soft hands on that one.', "That's a swing to practise more of.", 'Wedges reward feel, and you showed it.', 'Keep that rhythm.'] },
+  sandwedge: { h: ['{club} touch!', 'Soft hands!', 'Short game magic!', 'Smooth {club}!', 'Nice finesse!', 'Great feel!', 'Wedge wizard!', 'Lovely touch!'],
+    n: ['You showed real feel with the {club}.', 'Shots like that save strokes.', 'Short game swings like that change scores.', 'Nice and relaxed through the ball.', 'The {club} is a tricky club. Not today.', 'Great commitment on that swing.', 'Touch shots take nerve, and you had it.', 'Keep that soft touch.'] },
+  putter: { h: ['Rolled it beautifully!', 'Smooth stroke!', 'Great pace!', 'Nice putt!', 'Putter is warm!', 'Sweet roll!', 'Confident stroke!', 'Lovely touch!'],
+    n: ['A good putt saves strokes, every time.', 'Keep that putter swinging just like that.', 'Good pace makes everything easier.', 'You trusted your read and made a good stroke.', "Putting is half the game, and you're winning it.", 'Nice and steady over the ball.', 'That stroke was smooth from start to finish.', 'Your confidence on the greens is growing.'] }
+};
+const LEVEL_POOLS = [
+  { h: ['ABSOLUTELY AWESOME {club}!', 'Best {club} of the year?', 'Frame that {club} shot!', 'Tour-level {club}!', 'That {club} was perfect!', 'Unreal {club}!'] },
+  { h: ['Great {club}!', 'What a {club}!', 'Big-time {club}!', '{club} on point!', 'Love that {club}!', 'Superb {club}!'] },
+  { h: ['Really good {club}!', 'Lovely {club}!', 'Nice {club} strike!', '{club} looking sharp!', 'Strong {club}!', 'Good stuff with the {club}!'],
+    n: ['That was a really good swing.', 'Good things happen when you swing like that.', 'Nice work with the {club}.', "You're playing good golf right now.", "That's a shot to be proud of.", "Keep doing what you're doing.", 'The {club} is treating you well.', 'More of those, please!'] },
+  { h: ['Solid {club}!', 'Steady {club}!', 'Dependable {club}!', 'Good contact with the {club}!', 'That {club} will play!', 'Nice and steady!'],
+    n: ['Solid shots add up to good rounds.', 'Good contact. That is the start of every great swing.', 'In play and moving forward. That is smart golf.', 'Nice tempo on that {club}. Keep it smooth.', 'Steady golf beats flashy golf most days.', 'That {club} is getting more reliable every round.', 'No drama, just a good shot. Love it.', 'Keep stacking shots like that one.'] },
+  { h: ['Decent {club}, keep going!', 'That {club} counts!', 'Progress with the {club}!', 'Every good {club} counts!', 'You are getting it!', 'Building with the {club}!'],
+    n: ['Every decent shot is progress. You are getting better.', 'That one counts! Golf is a game of good misses.', 'You kept it moving forward. That is what matters.', 'Building confidence with the {club}, one swing at a time.', 'Not perfect, but plenty good. Keep swinging.', 'The great ones are coming. This is how they start.', 'Better than last time? We will keep track for you.', 'Stay loose and have fun. That was a good swing.'] }
+];
+const PARTNER_POOL = {
+  h: ['You beat {n}!', 'Shot won!', 'Beat the group with the {club}!', 'Bragging rights!', '{club} wins it!', 'Better than {n}!'],
+  n: ['Any shot that beats a friend counts.', "It didn't have to be pretty. It was better.", 'Bragging rights, one shot at a time.', 'Friendly competition makes golf fun.', 'Your {club} came through when it counted.', 'Keep the pressure on them.', 'Every win like that adds up.', "That's a win in our book."]
+};
+// Result lines: only shown when the golfer tapped the matching tag.
+const BIG = {
+  'Out of bunker first try': 'Out of the bunker on the first try. Beach day over!',
+  'Bunker shot close': 'Out of the sand and close. Up and down is on!',
+  'Over the water': ['Carried the water! Fish go hungry today.', 'Over the water and safe. Brave swing!', 'The water never had a chance.'],
+  'Over the trees': 'Over the trees! Brave and it worked.',
+  'Over the bunker': "Flew the bunker like it wasn't even there.",
+  'Carried the bunker': 'Flew the bunker off the tee!',
+  'Punched out of trees': 'Punched out of jail and back in play.',
+  'Holed it!': ['Holed it! Right in the heart of the cup.', 'In the hole! What a putt.', 'Knocked it in. Love that sound!'],
+  'Long one dropped': 'That long one dropped! What a putt.',
+  'Great lag': ["Beautiful lag. That's a tap-in.", 'Lagged it up close. Great speed!', 'That lag took all the stress away.'],
+  'Birdie look': ['On the green with a look at BIRDIE!', 'Birdie putt coming up!', 'You gave yourself a birdie chance!'],
+  'Par look': ["On the green, putting for PAR. That's real golf!", 'Par putt coming up. Nice work getting there!', 'You set up a look at par!'],
+  'Longest in group': 'Longest drive in the group. Bragging rights!',
+  'On in two': ['On in two. Big-time golf!', 'On in two. Now that is golf!'],
+  'Chip to tap-in': ['Chipped it to tap-in range.', 'Chipped it stone dead!', 'That chip left an easy one.'],
+  'Flop shot': ['Floated it over. Soft hands!', 'Flop shot pulled off. Brave!'],
+  'Green from 150+': 'Found the green from 150+ out!'
+};
+
+/* ---------- Oops (track everything): the misses offered for each kind of club ---------- */
+const IRON_MISSES = ['Hit it fat', 'Hit it thin', 'Topped it', 'Shanked it', 'Slice', 'Hook', 'Came up short', 'Went long', 'Into the water', 'Into the trees'];
+const MISSES = {
+  driver: ['Slice', 'Hook', 'Topped it', 'Popped it up', 'Hit it fat', 'Hit it thin', 'Into the trees', 'Into the water', 'Out of bounds', 'Whiffed it'],
+  wood: ['Slice', 'Hook', 'Topped it', 'Hit it fat', 'Hit it thin', 'Popped it up', 'Into the trees', 'Into the water', 'Out of bounds', 'Whiffed it'],
+  hybrid: IRON_MISSES, longiron: IRON_MISSES, midiron: IRON_MISSES, shortiron: IRON_MISSES,
+  wedge: ['Chunked it', 'Bladed it', 'Shanked it', 'Came up short', 'Went long', 'Pulled it', 'Pushed it', 'Chili-dipped it', 'Into the bunker', 'Into the water'],
+  sandwedge: ['Stayed in the bunker', 'Bladed it over', 'Chunked it', 'Came up short', 'Went long', 'Shanked it', 'Flop came up short', 'Chili-dipped it', 'Into the bunker', 'Too much sand'],
+  putter: ['Three-putt', 'Four-putt', 'Left it short', 'Ran it way past', 'Missed a short one', 'Misread the break', 'Pulled it', 'Pushed it', 'Bad speed', 'Lipped out']
+};
+// After an Oops: calm and kind, never pretending the shot was good.
+const OOPS_TITLES = ['SHAKE IT OFF', 'NEXT SHOT', 'ALL GOOD', 'STAY LOOSE', 'IT HAPPENS', 'RESET'];
+const OOPS_LINES = ['Every golfer hits that shot. Logged for the range, now let it go.', 'Tracking the misses is how players get better. Nice work being honest.',
+  'One shot never makes a round. The next one is brand new.', 'Noted for range day. Take a breath and swing easy.', 'Even the pros hit that one. Reset and go again.',
+  'That goes on your practice list. Your next swing is a fresh start.', 'Golf is a game of misses. You just turned this one into practice.', 'Shake it off. Now you know what to work on.'];
+
+/* ---------- storage (each phone keeps its own rounds) ---------- */
+const KEY = 'happyGolfer.v1';
+let canSave = true;
+function freshData() {
+  return { v: 1, settings: { set: 0, sound: false, voice: true, auto: true, confetti: true, oops: true, units: 'yd', bag: DEFAULT_BAG.slice() }, courses: [], rounds: [], cur: null };
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return freshData();
+    const d = JSON.parse(raw);
+    const f = freshData();
+    d.settings = Object.assign(f.settings, d.settings || {});
+    d.courses = d.courses || []; d.rounds = d.rounds || [];
+    return d;
+  } catch (e) { canSave = false; return freshData(); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); canSave = true; } catch (e) { canSave = false; }
+}
+let data = load();
+const S = () => data.settings;
+
+/* ---------- view state ---------- */
+// Keep score starts the way the golfer last set it (before this was saved: on if any earlier round kept score).
+function lastScoreChoice() {
+  if (typeof data.lastScore === 'boolean') return data.lastScore;
+  return [data.cur].concat(data.rounds || []).some((x) => x && x.score);
+}
+const ui = { screen: data.cur ? 'home' : 'start', lv: 1, beat: 0, clubId: null, tags: [], hk: 0, nk: 0, cele: null,
+  scoreHidden: false, tab: 'buttons', sheet: false, soundBlocked: false, start: { course: '', holes: 18, group: 3, score: lastScoreChoice() }, copied: '' };
+let timer = null;
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rnd = () => Math.floor(Math.random() * 100000);
+const ord = (n) => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
+const fill = (s, club, n) => s.split('{club}').join(club).split('{n}').join(n || '');
+const allShots = () => data.rounds.flatMap((r) => r.shots).concat(data.cur ? data.cur.shots : []);
+function rangeLabels(club) {
+  const m = S().units === 'm';
+  if (club.putter) {
+    const ft = [3, 6, 10, 20, 30];
+    const v = m ? ft.map((x) => (x * 0.3048).toFixed(1)) : ft; // 1 ft = 0.3048 m exactly
+    const u = m ? ' m' : ' ft';
+    return ['Under ' + v[0] + u, v[0] + '-' + v[1] + u, v[1] + '-' + v[2] + u, v[2] + '-' + v[3] + u, v[3] + '-' + v[4] + u, v[4] + '+' + u];
+  }
+  const a = club.yd[0], st = club.yd[1];
+  const b = [a, a + st, a + 2 * st, a + 3 * st, a + 4 * st].map((x) => m ? Math.round(x * 0.9144) : x); // 1 yd = 0.9144 m exactly
+  const u = m ? ' m' : ' yd';
+  return ['Under ' + b[0] + u, b[0] + '-' + b[1] + u, b[1] + '-' + b[2] + u, b[2] + '-' + b[3] + u, b[3] + '-' + b[4] + u, b[4] + '+' + u];
+}
+const ICON = {
+  back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+  trophy: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  heart: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  sound: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
+  menu: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  star: '<svg width="56%" height="56%" viewBox="0 0 24 24" fill="none" stroke="#14281C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>',
+  cup: '<svg width="58%" height="58%" viewBox="0 0 24 24" fill="none" stroke="#7A1013" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>'
+};
+
+/* ---------- sound + voice (made in the page, no files) ---------- */
+let ac = null;
+function play(kind, n, force) {
+  if (!S().sound && !force) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ac = ac || new AC();
+    if (ac.state === 'suspended') ac.resume();
+    const t0 = ac.currentTime + 0.02;
+    const tone = (f, t, d, vol) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
+    };
+    if (kind === 'ding') { for (let k = 0; k < n; k++) { tone(1318.51, t0 + k * 0.4, 0.6, 0.35); tone(2637.02, t0 + k * 0.4, 0.3, 0.08); } }
+    else if (kind === 'chime') { [1046.5, 1318.51, 1567.98].forEach((f, k) => tone(f, t0 + k * 0.12, 0.5, 0.25)); }
+    else if (kind === 'soft') { [783.99, 1046.5].forEach((f, k) => tone(f, t0 + k * 0.15, 0.6, 0.2)); }
+    else if (kind === 'fanfare') { [1046.5, 1318.51, 1567.98, 2093.0].forEach((f, k) => tone(f, t0 + k * 0.14, 0.7, 0.28)); tone(2093.0, t0 + 0.7, 1.2, 0.25); }
+    setTimeout(() => { const b = ac.state !== 'running'; if (b !== ui.soundBlocked) { ui.soundBlocked = b; render(); } }, 400);
+  } catch (e) { ui.soundBlocked = true; }
+}
+/* Turn screen text into words the phone's voice reads naturally (no "Y D", no "minus", no spelled-out capitals). */
+function speakable(t) {
+  return t
+    .replace(/#(\d+)/g, 'number $1')
+    .replace(/\b(\d+)-(Iron|Wood)\b/gi, '$1 $2')
+    .replace(/(\d+)\s*[-–]\s*(\d+)/g, '$1 to $2')
+    .replace(/(\d+)\+/g, '$1 plus')
+    .replace(/\byds?\b\.?/gi, 'yards')
+    .replace(/\bft\b\.?/gi, 'feet')
+    .replace(/(\d)\s*m\b/g, '$1 metres')
+    .replace(/\byards range\b/g, 'yard range').replace(/\bfeet range\b/g, 'foot range').replace(/\bmetres range\b/g, 'metre range')
+    .replace(/\b1 (yards|feet|metres)\b/g, (m, u) => '1 ' + { yards: 'yard', feet: 'foot', metres: 'metre' }[u])
+    .replace(/\bPW\b/g, 'pitching wedge').replace(/\bSW\b/g, 'sand wedge').replace(/\bGW\b/g, 'gap wedge').replace(/\bLW\b/g, 'lob wedge')
+    .replace(/\b[A-Z]{2,}\b/g, (w) => w.toLowerCase())
+    .replace(/\s·\s/g, ', ');
+}
+function say(text, onEnd) {
+  if (!S().sound || !S().voice) return false;
+  try {
+    const ss = window.speechSynthesis;
+    if (!ss) return false;
+    ss.cancel();
+    const u = new SpeechSynthesisUtterance(speakable(text));
+    u.lang = 'en-US'; u.rate = 1; u.pitch = 1.05;
+    if (onEnd) u.onend = onEnd;
+    setTimeout(() => ss.speak(u), 450);
+    return true;
+  } catch (e) { return false; }
+}
+function hush() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }
+
+/* ---------- variety: go through every line in a list before any repeats (remembered on the phone) ---------- */
+// avoid: a Set of words already used on this shot; lines containing any of them are skipped (unless nothing else is left).
+function pickFresh(key, list, avoid) {
+  if (list.length <= 1) return list[0];
+  data.seen = data.seen || {};
+  const all = list.map((_, i) => i);
+  let ok = avoid && avoid.size ? all.filter((i) => !wordsOf(list[i]).some((w) => avoid.has(w))) : all;
+  if (!ok.length) ok = all;
+  let used = (data.seen[key] || []).filter((i) => i < list.length);
+  let free = ok.filter((i) => !used.includes(i));
+  if (!free.length) { // start the list again, but never the line just shown
+    used = used.slice(-1);
+    free = ok.filter((i) => !used.includes(i));
+    if (!free.length) free = ok;
+  }
+  const i = free[Math.floor(Math.random() * free.length)];
+  data.seen[key] = used.concat(i);
+  return list[i];
+}
+/* Rule (owner 2026-11-29): never repeat an encouragement word on one shot (button, yellow message, celebration, moment line). */
+const ENC_WORDS = new Set(['absolutely', 'awesome', 'great', 'really', 'good', 'solid', 'decent', 'superb', 'unreal', 'perfect', 'lovely', 'nice', 'sweet',
+  'pure', 'smooth', 'beautiful', 'beautifully', 'beauty', 'brilliant', 'sharp', 'strong', 'steady', 'crisp', 'clean', 'confident', 'confidence', 'magic',
+  'wizard', 'hero', 'star', 'dialed', 'laser', 'precision', 'power', 'textbook', 'reliable', 'dependable', 'love', 'big-time', 'tour-level', 'best',
+  'hot', 'fire', 'class', 'butter', 'balanced', 'soft', 'touch', 'feel', 'finesse', 'rock', 'groove', 'teammate', 'beat', 'beaten', 'bragging', 'wow', 'shake', 'reset', 'loose']);
+const wordsOf = (t) => (t || '').toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter(Boolean);
+const encOf = (t) => new Set(wordsOf(t).filter((w) => ENC_WORDS.has(w)));
+const addWords = (set, t) => { encOf(t).forEach((w) => set.add(w)); return set; };
+let momentAvoid = new Set();
+const fillV = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// Several wordings per moment. Each one must stay true to what was entered.
+const MOMENT_LINES = {
+  allBeatOne: ['You beat your partner. Bragging rights!', 'Got the better of your partner on that one!', 'Your partner will be thinking about that one.'],
+  allBeat: ['You beat ALL {g}. Bragging rights earned!', 'Nobody in your group topped that one!', 'Best in the group: all {g} beaten!'],
+  someBeat: ['You beat {b} of {g}. That counts!', '{b} of {g} beaten. Every win counts!', 'Better than {b} of your {g} partners!'],
+  firstClub: ['First good shot with your {club} in Happy Golfer!', 'Your {club} just joined the highlight reel!', 'Your {club} is officially on the board!', 'A first for your {club}. Many more to come.', 'First good one with the {club}. That club can play!', 'Look at that! Your first good {club} shot in the app.'],
+  dayFirst: ["And we're off! First good shot of the day.", 'On the board for today!', 'First good shot of the day. Here we go!', 'The good stuff has started today!'],
+  threeHoles: ['Good shot on 3 straight holes.', 'Three holes in a row with a good shot!', 'Good shots on 3 holes running. You are rolling!', 'Three holes running with one worth celebrating!'],
+  twoHot: ['Two good {club} shots in a row. That club is hot!', 'Back-to-back good shots with the {club}!', 'The {club} again! Two great ones in a row.', 'The {club} again! Back to back.'],
+  twoSteady: ['Two good {club} shots in a row. Nice and steady.', 'Back-to-back good shots with the {club}.', 'The {club} again! Two in a row.'],
+  gap: ['There it is! First good shot in {n} holes.', 'Worth the wait: first good shot in {n} holes!', 'Back on the board after {n} holes!'],
+  lastHole: ["Good shot on the last hole. That's how you finish a round.", 'Finishing strong on the last hole!', 'A good one on the final hole. Great way to end it.'],
+  every5: ['Good shot #{n} today. Keep it rolling!', '{n} good shots today and counting!', 'That makes {n} good shots this round!', 'Shot #{n} worth celebrating today!'],
+  pb: ['New best: your first {club} in the {r} range!', 'Personal record: your first {club} in the {r} range!', 'Farther than ever: your first {club} in the {r} range!'],
+  record: ['Good shot #{n} today. New record round!', 'Shot #{n} today. That is a new record round!'],
+  milestone: ['Your {ord} good shot with your {club}!', 'Number {n} worth celebrating with your {club}!', '{n} shots worth celebrating with your {club} now!'],
+  // The level word is already the big title, so these never repeat it.
+  todayFirst: ['First one like that with the {club} today!', 'The {club} just did that for the first time today!', "That's a first today for the {club}!"],
+  todayMore: ["That's the {ord} time today the {club} has done that!", 'The {club} again! That makes {n} like that today.', '{n} of those with the {club} today. Keep them coming!']
+};
+const ML = (key, v) => fillV(pickFresh('m:' + key, MOMENT_LINES[key], momentAvoid), v || {});
+
+/* ---------- the moment line (true to what was entered, rarest first) ---------- */
+function moment(s, prior, round) {
+  const club = clubById(s.club);
+  if (s.beat > 0) {
+    const g = round.group;
+    if (s.beat >= g) return ['PARTNERS', g === 1 ? ML('allBeatOne') : ML('allBeat', { g: g })];
+    return ['PARTNERS', ML('someBeat', { b: s.beat, g: g })];
+  }
+  if (prior.length === 0) return ['FIRST EVER', 'Your first Happy Golfer shot! Welcome to the highlight reel.'];
+  if (s.lv === 0 && !prior.some((p) => p.lv === 0)) return ['FIRST EVER', "First time ever you've tapped the top button. Remember this one!"];
+  if (!prior.some((p) => p.club === s.club)) return ['FIRST EVER', ML('firstClub', { club: club.name })];
+  for (const t of ['Birdie look', 'Par look', 'On the green!']) {
+    if (s.tags.includes(t) && !prior.some((p) => (p.tags || []).includes(t))) {
+      return ['FIRST EVER', t === 'Birdie look' ? 'Your first ever birdie look!' : t === 'Par look' ? 'Your first ever par putt look!' : 'Your first green in Happy Golfer!'];
+    }
+  }
+  if (s.ri >= 0) {
+    const same = prior.filter((p) => p.club === s.club && p.ri >= 0);
+    if (club.putter && s.tags.includes('Holed it!')) {
+      const holed = same.filter((p) => (p.tags || []).includes('Holed it!'));
+      if (holed.length && s.ri > Math.max.apply(null, holed.map((p) => p.ri))) return ['PERSONAL BEST', "Longest putt you've ever holed: " + rangeLabels(club)[s.ri] + '!'];
+    } else if (!club.putter && same.length && s.ri > Math.max.apply(null, same.map((p) => p.ri))) {
+      return ['PERSONAL BEST', ML('pb', { club: club.name, r: rangeLabels(club)[s.ri] })];
+    }
+  }
+  const big = s.tags.find((t) => BIG[t]);
+  if (big) return ['BIG MOMENT', Array.isArray(BIG[big]) ? pickFresh('b:' + big, BIG[big], momentAvoid) : BIG[big]];
+  const rs = round.shots;
+  if (rs.length === 0) return ['THIS ROUND', ML('dayFirst')];
+  const holesWith = new Set(rs.map((p) => p.hole).concat([s.hole]));
+  if (s.hole >= 3 && holesWith.has(s.hole - 1) && holesWith.has(s.hole - 2) && !rs.some((p) => p.hole === s.hole)) return ['STREAK', ML('threeHoles')];
+  const last = rs[rs.length - 1];
+  if (last.club === s.club && last.lv !== null && s.lv !== null) return ['STREAK', ML(s.lv <= 1 ? 'twoHot' : 'twoSteady', { club: club.name })];
+  if (s.hole - last.hole >= 3) return ['THIS ROUND', ML('gap', { n: s.hole - last.hole })];
+  if (s.hole === round.holes && !rs.some((p) => p.hole === s.hole)) return ['THIS ROUND', ML('lastHole')];
+  const total = rs.length + 1;
+  const best = data.rounds.reduce((m, r) => Math.max(m, r.shots.length), 0);
+  if (data.rounds.length && total === best + 1) return ['THIS ROUND', ML('record', { n: total })];
+  if (total % 5 === 0) return ['THIS ROUND', ML('every5', { n: total })];
+  const withClub = prior.filter((p) => p.club === s.club).length + 1;
+  if ([10, 25, 50, 100].includes(withClub)) return ['CLUB MILESTONE', ML('milestone', { ord: ord(withClub), n: withClub, club: club.name })];
+  const sameToday = rs.filter((p) => p.club === s.club && p.lv === s.lv).length + 1;
+  const v = { word: LEVEL_WORDS[s.lv], Word: capFirst(LEVEL_WORDS[s.lv]), club: club.name, n: sameToday, ord: ord(sameToday) };
+  return ['TODAY', ML(sameToday === 1 ? 'todayFirst' : 'todayMore', v)];
+}
+
+/* ---------- actions ---------- */
+function go(screen) { clearTimeout(timer); ui.screen = screen; ui.sheet = false; render(); }
+function startRound() {
+  const st = ui.start;
+  const course = st.course.trim() || 'My course';
+  if (!data.courses.includes(course)) data.courses.unshift(course);
+  data.courses = data.courses.slice(0, 8);
+  const known = findCourse(course);
+  data.cur = { id: Date.now(), course: course, holes: st.holes, group: st.group, score: st.score, hole: 1, scores: {}, shots: [], cheers: 0, started: new Date().toISOString(), pars: parsFor(known, st.holes) };
+  data.lastScore = !!st.score;
+  const tees = teesFor(known);
+  const ti = st.tee !== undefined && st.tee >= 0 && st.tee < tees.length ? st.tee : defaultTee(known);
+  if (tees[ti]) {
+    let y = tees[ti].yards.slice();
+    while (y.length < st.holes) y = y.concat(tees[ti].yards);
+    data.cur.tee = tees[ti].name; data.cur.yards = y.slice(0, st.holes);
+    data.teePick = data.teePick || {}; data.teePick[known.name] = tees[ti].name;
+  }
+  save(); go('home');
+}
+function pickLevel(i) { ui.lv = i; ui.beat = 0; ui.clubId = null; ui.oopsMode = false; go('clubs'); }
+function pickClub(id) { ui.clubId = id; ui.tags = []; chooseLines(); go('club'); }
+/* The yellow message on the club page: lists depend on the club and the button picked on screen 1. */
+function clubLines() {
+  const club = clubById(ui.clubId);
+  const pool = POOLS[club.pool];
+  if (ui.beat > 0) {
+    const g = data.cur.group;
+    const w = ui.beat >= g ? (g === 1 ? 'your partner' : 'ALL ' + g) : ui.beat + ' of ' + g;
+    return { key: 'partner', heads: PARTNER_POOL.h.map((x) => fill(x, club.name, w)), notes: PARTNER_POOL.n.map((x) => fill(x, club.name, w)) };
+  }
+  if (ui.lv <= 1) return { key: club.pool + ':' + ui.lv, heads: pool.h.concat(LEVEL_POOLS[ui.lv].h).map((x) => fill(x, club.name)), notes: pool.n.map((x) => fill(x, club.name)) };
+  return { key: 'lv' + ui.lv, heads: LEVEL_POOLS[ui.lv].h.map((x) => fill(x, club.name)), notes: LEVEL_POOLS[ui.lv].n.map((x) => fill(x, club.name)) };
+}
+function chooseLines() {
+  const L = clubLines();
+  const used = addWords(new Set(), ui.beat > 0 ? 'beat' : LEVELS[ui.lv]);
+  ui.head = pickFresh('h:' + L.key, L.heads, used); addWords(used, ui.head);
+  ui.note = pickFresh('n:' + L.key, L.notes, used); addWords(used, ui.note);
+  ui.usedWords = [...used];
+  save();
+}
+function logShot(ri, hio) {
+  const r = data.cur;
+  const s = { lv: ui.beat > 0 ? null : ui.lv, beat: ui.beat, club: ui.clubId, tags: ui.tags.slice(), ri: ri, hole: r.hole, t: Date.now(), hio: !!hio };
+  const prior = allShots();
+  const club = clubById(s.club);
+  const rangeTxt = ri >= 0 ? rangeLabels(club)[ri] : '';
+  let title, kind, text;
+  if (hio) {
+    title = 'HOLE IN ONE!!!'; kind = 'HOLE IN ONE'; text = "The rarest shot in golf. You'll remember this one forever.";
+  } else {
+    title = s.beat > 0 ? (s.beat >= r.group ? (r.group === 1 ? 'BEAT YOUR PARTNER!' : 'BEAT ALL ' + r.group + '!') : 'BEAT ' + s.beat + ' OF ' + r.group + '!') : LEVEL_TITLES[s.lv];
+    momentAvoid = addWords(new Set(ui.usedWords || []), title);
+    s.tags.forEach((t) => addWords(momentAvoid, t));
+    const m = moment(s, prior, r);
+    momentAvoid = new Set();
+    kind = m[0]; text = m[1];
+  }
+  const chips = [club.name + (rangeTxt ? ' · ' + rangeTxt : '')]
+    .concat(s.beat > 0 ? [s.beat >= r.group ? 'Beat all ' + r.group : 'Beat ' + s.beat + ' of ' + r.group] : [], s.tags);
+  s.strokes = addStrokes(r, 1);
+  r.shots.push(s); save();
+  // Score keeping on: a putt asks "Did it go in?"; a hole in one is in, so its button moves to the next hole.
+  // A putt tagged as holed is in: move to the next hole straight away (Undo moves back).
+  const holedTag = club.putter && s.tags.some((t) => HOLED_TAGS.includes(t));
+  if (r.score && holedTag && r.hole < r.holes) { s.advanced = true; r.hole += 1; save(); }
+  // A lag putt isn't in the hole yet: stay on this hole for the next putt, no question.
+  const lagged = club.putter && !holedTag && s.tags.includes('Great lag');
+  const ask = r.score && club.putter && !holedTag && !lagged ? 'putt' : r.score && hio ? 'in' : '';
+  ui.cele = { title: title, kind: kind, text: text, chips: chips, red: !!hio, undoable: 'shot', ask: ask, hole: s.hole, moved: s.advanced ? r.hole : 0 };
+  if (hio) play('fanfare', 1); else play('chime', 1);
+  const spoken = hio ? 'Hole in one! ' + text : (s.beat > 0 ? text : title.charAt(0) + title.slice(1).toLowerCase() + ' ' + text);
+  celebrate(spoken, !hio && !ask);
+}
+function cheer() {
+  const r = data.cur;
+  r.cheers = (r.cheers || 0) + 1; save();
+  const k = r.cheers;
+  const text = k === 1 ? 'Your first cheer today! You lifted someone up.' : fillV(pickFresh('m:cheer', ['Cheer #{k} today. Everyone wants you in their group.', 'That makes {k} cheers today. Great teammate!', '{k} cheers today. You make golf more fun for everyone.', 'Cheer number {k}. Your group is lucky to have you.'], encOf('GREAT TEAMMATE')), { k: k });
+  ui.cele = { title: 'GREAT TEAMMATE!', kind: 'CHEER', text: text, chips: ['Cheered a partner'], red: false, undoable: 'cheer' };
+  play('soft', 1);
+  celebrate('Great teammate! ' + text, true);
+}
+function celebrate(spoken, autoOk) {
+  go('cele');
+  const token = ui.cele;
+  const stillHere = () => ui.screen === 'cele' && ui.cele === token;
+  const back = () => { if (stillHere()) go('home'); };
+  const auto = S().auto && autoOk;
+  const spoke = say(spoken, auto ? () => { if (stillHere()) { clearTimeout(timer); timer = setTimeout(back, 900); } } : null);
+  if (auto) { clearTimeout(timer); timer = setTimeout(back, spoke ? 12000 : 4500); }
+}
+function logOops(miss) {
+  const r = data.cur;
+  const club = clubById(ui.clubId);
+  r.oops = r.oops || [];
+  // A three-putt or four-putt is that many strokes and the ball is in; any other Oops is one stroke.
+  const multi = { 'Three-putt': 3, 'Four-putt': 4 }[miss] || 1;
+  const o = { club: club.id, miss: miss, hole: r.hole, t: Date.now(), strokes: addStrokes(r, multi) };
+  r.oops.push(o);
+  // Three-putt / four-putt: the ball is in, so move to the next hole straight away (Undo moves back).
+  if (r.score && multi > 1 && r.hole < r.holes) { o.advanced = true; r.hole += 1; }
+  const ask = !r.score || multi > 1 ? '' : club.putter ? 'putt' : '';
+  const title = pickFresh('o:title', OOPS_TITLES), text = pickFresh('o:line', OOPS_LINES, new Set(wordsOf(title).filter((w) => w.length > 2)));
+  ui.cele = { title: title + '!', kind: 'ON YOUR RANGE LIST', text: text, chips: [club.name, miss], red: false, calm: true, undoable: 'oops', ask: ask, hole: o.hole, moved: o.advanced ? r.hole : 0 };
+  ui.oopsMode = false; save();
+  play('soft', 1);
+  celebrate(capFirst(title.toLowerCase()) + '. ' + text, !ask);
+}
+// Putter tags that mean the ball went in.
+const HOLED_TAGS = ['Holed it!', 'Long one dropped', 'One-putt', 'Clutch short one'];
+/* Score keeping on: each shot entered adds to this hole's score (the − / + buttons still adjust it). Returns what was added, for Undo. */
+function addStrokes(r, n) {
+  if (!r.score) return 0;
+  r.scores[r.hole] = (r.scores[r.hole] || 0) + n;
+  return n;
+}
+function removeStrokes(r, item) {
+  if (!item || !item.strokes) return;
+  const n = Math.max(0, (r.scores[item.hole] || 0) - item.strokes);
+  if (n) r.scores[item.hole] = n; else delete r.scores[item.hole];
+}
+function holedOut() {
+  const r = data.cur;
+  hush(); clearTimeout(timer);
+  if (r.hole < r.holes) r.hole += 1;
+  save(); go('home');
+}
+function undo() {
+  hush(); clearTimeout(timer);
+  const r = data.cur;
+  if (ui.cele && ui.cele.undoable === 'cheer') r.cheers = Math.max(0, (r.cheers || 0) - 1);
+  else if (ui.cele && ui.cele.undoable === 'oops') { const o = (r.oops || []).pop(); removeStrokes(r, o); if (o && o.advanced) r.hole = o.hole; }
+  else { const s = r.shots.pop(); removeStrokes(r, s); if (s && s.advanced) r.hole = s.hole; }
+  save(); go('home');
+}
+function finishRound() {
+  const r = data.cur;
+  r.ended = new Date().toISOString();
+  ui.recap = r;
+  data.rounds.push(r); data.cur = null; save();
+  go('recap');
+}
+
+/* ---------- screens ---------- */
+function vStart() {
+  const st = ui.start;
+  const pick = st.pick || '';
+  const opt = (v, label) => '<option value="' + v + '"' + (pick === v ? ' selected' : '') + '>' + esc(label) + '</option>';
+  const mine = data.courses.map((c, i) => findCourse(c) ? '' : opt('r:' + i, c)).join('');
+  const courseSelect = '<select id="coursesel" class="input" aria-label="Course">' + opt('', 'Choose a course…') +
+    '<optgroup label="Kelowna area">' + COURSE_BOOK.map((k, i) => opt('k:' + i, k.name + ' (' + k.place.replace(', BC', '') + ')')).join('') + '</optgroup>' +
+    (mine ? '<optgroup label="My courses">' + mine + '</optgroup>' : '') +
+    opt('other', 'Other course (type the name)') + '</select>';
+  return '' +
+    '<div class="bar"><h1 class="title" style="text-align:left">Happy Golfer</h1>' +
+    (data.rounds.length ? '<button type="button" class="iconbtn" data-a="stats">My golf</button>' : '') + '</div>' +
+    (canSave ? '' : '<div class="banner">This browser is not saving. Rounds will be lost when the page closes.</div>') +
+    '<p class="muted" style="margin:0">Celebrate your good shots. Start a round when you get to the first tee.</p>' +
+    '<div class="field"><label for="coursesel">Course</label>' + courseSelect +
+    (pick === 'other' ? '<input id="course" class="input" maxlength="40" placeholder="Course name" value="' + esc(st.course) + '">' : '') +
+    '<div id="found" class="muted" style="font-size:13px">' + esc(foundText(st.course)) + '</div></div>' +
+    teePicker(st) +
+    '<div class="field"><span class="lbl">Holes</span><div class="seg">' +
+    [9, 18].map((h) => '<button type="button" class="' + (st.holes === h ? 'on' : '') + '" data-a="holes" data-i="' + h + '">' + h + ' holes</button>').join('') + '</div></div>' +
+    '<div class="field"><span class="lbl">Playing with (other golfers)</span><div class="stepper">' +
+    '<button type="button" class="step" data-a="grp" data-i="-1" aria-label="Fewer">−</button><span class="strokes">' + st.group + '</span>' +
+    '<button type="button" class="step" data-a="grp" data-i="1" aria-label="More">+</button><span class="muted">' + (st.group === 0 ? 'Playing alone' : 'for Beat My Partners') + '</span></div></div>' +
+    '<div class="card toggle"><span><b>Keep score</b><br><span class="muted" style="font-size:13px">Optional. You can hide it any time.</span></span>' +
+    '<button type="button" class="switch ' + (st.score ? 'on' : '') + '" data-a="startscore" aria-pressed="' + st.score + '" aria-label="Keep score"></button></div>' +
+    '<div class="grow"></div>' +
+    '<div class="foot"><button type="button" class="secondary" data-a="settings">Settings</button><button type="button" class="primary" data-a="start">Start round</button></div>';
+}
+function teePicker(st) {
+  const k = findCourse(st.course), tees = teesFor(k);
+  if (!tees.length) return '';
+  const cur = st.tee !== undefined && st.tee >= 0 && st.tee < tees.length ? st.tee : defaultTee(k);
+  const total = (t) => t.yards.reduce((a, b) => a + b, 0);
+  return '<div class="field"><label for="teesel">Tees</label><select id="teesel" class="input" aria-label="Tees">' +
+    tees.map((t, i) => '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(t.name) + ' · ' + yardText(total(t)) + '</option>').join('') + '</select></div>';
+}
+/* The scorecard on screen 1: one box per hole (par, strokes, over/under) plus the game total. */
+function scoreCard(r) {
+  const vp = vsPar(r);
+  const dTxt = (d) => (d === null ? '' : d === 0 ? 'E' : (d > 0 ? '+' : '−') + Math.abs(d));
+  const dCls = (d) => (d === null ? '' : d < 0 ? ' under' : d > 0 ? ' over' : '');
+  const box = (h) => {
+    const p = parOf(r, h), sc = r.scores[h] || 0, d = sc && p ? sc - p : null;
+    return '<div class="hb' + (h === r.hole ? ' cur' : '') + '"><span class="n">' + h + '</span><span class="p">' + (p || '–') + '</span><span class="s">' + (sc || '') + '</span><span class="d' + dCls(d) + '">' + dTxt(d) + '</span></div>';
+  };
+  const tot = '<div class="hb tot" style="grid-column:10;grid-row:1 / span ' + (r.holes > 9 ? 2 : 1) + '"><span class="n">TOT</span><span class="p">' + (r.pars ? sumPars(r.pars) : '–') + '</span><span class="s">' + (vp.n ? vp.strokes : '') + '</span><span class="d' + dCls(vp.diff) + '">' + dTxt(vp.diff) + '</span></div>';
+  let boxes = '';
+  for (let h = 1; h <= r.holes; h++) boxes += box(h);
+  const strokes = r.scores[r.hole] || 0;
+  return '<div class="scard">' +
+    '<div class="schead"><span class="sctitle"><b>Hole ' + r.hole + '</b>' + esc(holeLine(r, r.hole)) + '</span>' +
+    '<span style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><button type="button" class="step" data-a="stroke" data-i="-1" aria-label="One less stroke">−</button><span class="strokes">' + strokes + '</span>' +
+    '<button type="button" class="step" data-a="stroke" data-i="1" aria-label="One more stroke">+</button></span></div>' +
+    '<div class="scgrid">' + boxes + tot + '</div>' +
+    '<div class="sclabel"><button type="button" class="textbtn" data-a="scorehide" style="height:24px;padding:0 4px 0 0;font-size:12px">Hide</button><span>Par · Strokes · +/−</span><span>' + (vp.n ? 'Total ' + vp.strokes + (vp.diff !== null ? ' · ' + vsText(vp.diff) : '') : 'No strokes yet') + '</span></div></div>';
+}
+function vHome() {
+  const r = data.cur;
+  const labels = BUTTON_SETS[S().set][1];
+  const levels = labels.map((l, i) => '<button type="button" class="lv lv' + i + '" data-a="lv" data-i="' + i + '">' + esc(l) + '</button>').join('');
+  const sOn = S().sound;
+  const strokes = r.scores[r.hole];
+  let score = '';
+  const vp = vsPar(r);
+  if (r.score) {
+    score = ui.scoreHidden
+      ? '<div style="display:flex;justify-content:center;flex:0 0 auto"><button type="button" class="textbtn" data-a="scorehide">Show score</button></div>'
+      : scoreCard(r);
+  }
+  const last = r.hole >= r.holes;
+  return '' +
+    '<div class="bar"><div style="min-width:0"><div class="eyebrow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.course) + '</div><div class="hole">Hole ' + r.hole + (holeLine(r, r.hole) ? '<span class="holesub">' + esc(holeLine(r, r.hole).replace(/^ · /, '')) + '</span>' : '') + '</div></div>' +
+    '<div style="display:flex;gap:8px;align-items:center">' +
+    '<button type="button" class="iconbtn ' + (sOn ? 'on' : '') + '" data-a="sound" aria-pressed="' + sOn + '">' + ICON.sound + (sOn ? (ui.soundBlocked ? 'Blocked' : 'On') : 'Off') + '</button>' +
+    '<div class="count"><b>' + r.shots.length + '</b><span>good shots</span></div>' +
+    '<button type="button" class="iconbtn" data-a="menu" aria-label="Menu">' + ICON.menu + '</button></div></div>' +
+    '<h1 class="title">How good was that?</h1>' +
+    '<div class="levels grow">' + levels + '</div>' +
+    '<div class="row2">' + (r.group > 0 ? '<button type="button" class="beat" data-a="partners">' + ICON.trophy + 'Beat My Partners</button>' : '') +
+    '<button type="button" class="cheer" data-a="cheer"' + (r.group > 0 ? (oopsOn() ? ' style="flex-basis:88px"' : '') : ' style="flex:1 1 0"') + '>' + ICON.heart + 'Cheer</button>' +
+    (oopsOn() ? '<button type="button" class="oops" data-a="oops"' + (r.group > 0 ? '' : ' style="flex:1 1 0"') + '>Oops</button>' : '') + '</div>' +
+    score +
+    '<div class="foot"><button type="button" class="secondary" data-a="prevhole"' + (r.hole <= 1 ? ' disabled style="opacity:0.4"' : '') + '>← Previous hole</button>' +
+    '<button type="button" class="' + (last ? 'primary' : 'secondary') + '" data-a="' + (last ? 'finish' : 'next') + '">' + (last ? 'Finish round' : 'Next hole →') + '</button></div>' +
+    (ui.sheet ? vSheet() : '');
+}
+function vSheet() {
+  return '<div class="sheet" data-a="closesheet"><div class="panel" role="dialog" aria-label="Menu">' +
+    '<button type="button" data-a="settings">Settings</button>' +
+    '<button type="button" data-a="stats">My golf</button>' +
+    '<button type="button" data-a="oopstoggle">' + (oopsOn() ? 'Hide Oops button' : 'Show Oops button') + '</button>' +
+    '<button type="button" data-a="gps">Test GPS</button>' +
+    (data.cur && data.cur.hole > 1 ? '<button type="button" data-a="prevhole">Back one hole</button>' : '') +
+    '<button type="button" data-a="finish">Finish round now</button>' +
+    '<button type="button" class="danger" data-a="discard">Throw away this round</button>' +
+    '<button type="button" data-a="closesheet">Close</button></div></div>';
+}
+function badge() {
+  if (ui.oopsMode) return '<span class="pill" style="background:var(--surface);color:var(--muted);border:2px dashed var(--line-strong)">OOPS</span>';
+  if (ui.beat > 0) {
+    const g = data.cur.group;
+    const w = ui.beat >= g ? (g === 1 ? 'BEAT PARTNER' : 'BEAT ALL ' + g) : 'BEAT ' + ui.beat + ' OF ' + g;
+    return '<span class="pill" style="background:var(--blue);color:var(--on-blue)">' + w + '</span>';
+  }
+  const st = ['background:var(--gold);color:var(--on-gold);border-color:var(--gold-shadow)', 'background:var(--green);color:var(--on-green)', 'background:var(--mid);color:var(--on-green)',
+    'background:var(--surface);color:var(--sel-ink);border-color:var(--mid)', 'background:var(--surface);color:var(--muted);border-color:var(--line-strong)'][ui.lv];
+  return '<span class="pill" style="' + st + '">' + LEVELS[ui.lv] + '</span>';
+}
+function vClubs() {
+  const r = data.cur;
+  const lastClub = r.shots.length ? r.shots[r.shots.length - 1].club : null;
+  const bag = CLUBS.filter((c) => S().bag.includes(c.id));
+  const btns = bag.map((c) => '<button type="button" class="club ' + (c.id === lastClub ? 'last' : '') + '" data-a="club" data-i="' + c.id + '"><b>' + c.short + '</b>' +
+    (c.id === lastClub ? '<small>last used</small>' : '') + '</button>').join('');
+  return '<div class="bar"><button type="button" class="back" data-a="home">' + ICON.back + 'Back</button>' + badge() + '</div>' +
+    '<h1 class="title">Which club?</h1>' +
+    '<div class="clubgrid grow">' + btns + '</div>';
+}
+function vClub() {
+  const club = clubById(ui.clubId);
+  if (!ui.head) chooseLines();
+  const head = ui.head, note = ui.note;
+  const tags = club.tags.map((t, i) => {
+    const on = ui.tags.includes(t);
+    return '<button type="button" class="tag ' + (on ? 'on' : '') + '" data-a="tag" data-i="' + i + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(t) + '</button>';
+  }).join('');
+  const ranges = rangeLabels(club).map((l, i) => '<button type="button" class="range" data-a="range" data-i="' + i + '">' + l + '</button>').join('');
+  return '<div class="bar"><button type="button" class="back big" data-a="clubs" aria-label="Back to clubs">' + ICON.back + esc(club.name) + '</button>' + badge() + '</div>' +
+    '<button type="button" class="msg" data-a="another" aria-label="Show another message"><b>' + esc(head) + '</b><span>' + esc(note) + '</span></button>' +
+    '<div class="label">What was good about it? <small>tap any</small></div>' +
+    '<div class="tags grow">' + tags + '</div>' +
+    '<div class="label">' + (club.putter ? 'How long was the putt?' : 'How far did it go?') + ' <small>tap one to save</small></div>' +
+    '<div class="ranges">' + ranges + '</div>' +
+    (club.putter || ui.beat > 0 ? '' : '<button type="button" class="hio" data-a="hio">It went in! Hole in one</button>');
+}
+function vOopsClub() {
+  const club = clubById(ui.clubId);
+  const btns = (MISSES[club.pool] || IRON_MISSES).map((m, i) => '<button type="button" class="miss" data-a="miss" data-i="' + i + '">' + esc(m) + '</button>').join('');
+  return '<div class="bar"><button type="button" class="back big" data-a="clubs" aria-label="Back to clubs">' + ICON.back + esc(club.name) + '</button>' + badge() + '</div>' +
+    '<div class="card"><b>What happened?</b><br><span class="muted" style="font-size:14px">Tap one. It goes on your range list so you know what to practise.</span></div>' +
+    '<div class="misses grow">' + btns + '</div>';
+}
+function vPartners() {
+  const g = data.cur.group;
+  let btns = '';
+  if (g === 1) btns = '<button type="button" class="beatbtn all" data-a="beat" data-i="1" style="grid-column:1 / -1"><b>YES!</b><span>I beat my partner</span></button>';
+  else {
+    for (let n = 1; n < g; n++) btns += '<button type="button" class="beatbtn ' + (n === g - 1 && g > 2 ? 'mid' : '') + '" data-a="beat" data-i="' + n + '"><b>' + n + '</b><span>of ' + g + '</span></button>';
+    btns += '<button type="button" class="beatbtn all" data-a="beat" data-i="' + g + '"><b>ALL</b><span>' + g + ' of ' + g + '</span></button>';
+  }
+  return '<div class="bar"><button type="button" class="back" data-a="home">' + ICON.back + 'Back</button></div>' +
+    '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">' +
+    '<h1 class="title">You beat your partners!</h1><p class="muted" style="margin:0">Even if the shot didn\'t feel great, it counts.</p></div>' +
+    '<div class="label" style="justify-content:center">How many did you beat?</div>' +
+    '<div class="beatgrid">' + btns + '</div>' +
+    '<div class="card" style="display:flex;align-items:center;justify-content:space-between"><span><b>Playing with</b></span><span class="stepper">' +
+    '<button type="button" class="step" data-a="grp2" data-i="-1" aria-label="Fewer partners">−</button><span class="strokes">' + g + '</span>' +
+    '<button type="button" class="step" data-a="grp2" data-i="1" aria-label="More partners">+</button></span></div>' +
+    '<div class="grow"></div><p class="muted" style="margin:0;text-align:center;font-size:13px">With sound on: one ding for each friend you beat. Next: pick the club.</p>';
+}
+function vCele() {
+  const c = ui.cele;
+  let conf = '';
+  if (S().confetti && !c.calm) {
+    const cols = c.red ? ['#F2C14E', '#FFFFFF'] : ['#E8B33C', '#FFFFFF', '#7FD1A0', '#F28C5B'];
+    for (let i = 0; i < 26; i++) conf += '<i class="confetti" style="left:' + ((i * 37) % 100) + '%;background:' + cols[i % cols.length] + ';animation-delay:' + ((i % 9) * 0.12).toFixed(2) + 's"></i>';
+  }
+  return '<div class="cele ' + (c.red ? 'red' : c.calm ? 'calm' : 'green') + '">' + conf +
+    '<div class="badge">' + (c.red ? ICON.cup : ICON.star) + '</div>' +
+    '<h1>' + esc(c.title) + '</h1>' +
+    '<span class="kind">' + esc(c.kind) + '</span>' +
+    '<div class="moment">' + esc(c.text) + '</div>' +
+    '<div class="chips">' + c.chips.map((x) => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    '<div class="actions">' + (c.ask === 'putt'
+      ? '<div class="label" style="justify-content:center;color:inherit;font-size:18px">Did it go in?</div><button type="button" class="keep" data-a="holed">In the hole' + (data.cur && c.hole < data.cur.holes ? ': next hole' : '!') + '</button>' +
+        '<div class="small"><button type="button" data-a="home">Not yet</button><button type="button" data-a="undo">Undo</button></div>'
+      : c.ask === 'in'
+        ? '<button type="button" class="keep" data-a="holed">' + (data.cur && c.hole < data.cur.holes ? 'Next hole' : 'Keep playing') + '</button><div class="small"><button type="button" data-a="undo">Undo</button></div>'
+        : '<button type="button" class="keep" data-a="home">Keep playing</button><div class="small"><button type="button" data-a="undo">Undo</button></div>') +
+    '<span class="note">' + (c.moved ? 'Holed out. On to hole ' + c.moved + '. ' : '') + (c.red || c.ask ? 'Stays here until you tap.' : (S().auto ? 'Goes back on its own.' : '')) + (c.ask ? ' Score for this hole: ' + ((data.cur && data.cur.scores[c.hole]) || 0) + '.' : '') + '</span></div></div>';
+}
+function roundSummary(r) {
+  const shots = r.shots;
+  const beaten = shots.reduce((a, s) => a + (s.beat || 0), 0);
+  const ranked = shots.slice().sort((a, b) => (a.hio ? -2 : a.lv === null ? 5 : a.lv) - (b.hio ? -2 : b.lv === null ? 5 : b.lv) || b.t - a.t);
+  const counts = {};
+  shots.forEach((s) => { counts[s.club] = (counts[s.club] || 0) + 1; });
+  const trusted = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+  const strokes = Object.values(r.scores || {}).reduce((a, b) => a + b, 0);
+  const vp = vsPar(r);
+  const scoreLine = strokes ? 'Total score: ' + strokes + (vp.diff !== null ? ', ' + vsText(vp.diff).toLowerCase() : '') + (vp.n < r.holes ? ' (' + vp.n + ' holes scored)' : '') : '';
+  return { shots, beaten, ranked, trusted, strokes, scoreLine };
+}
+function shotLine(s) {
+  const c = clubById(s.club);
+  const what = s.hio ? 'HOLE IN ONE' : s.beat > 0 ? 'Beat ' + s.beat : LEVELS[s.lv].replace(' SHOT', '');
+  return '<div class="li"><span>Hole ' + s.hole + ' · ' + esc(c.name) + '</span><span>' + what + (s.ri >= 0 ? ' · ' + rangeLabels(c)[s.ri] : '') + '</span></div>';
+}
+function vRecap() {
+  const r = ui.recap;
+  const x = roundSummary(r);
+  const prevBest = data.rounds.filter((q) => q.id !== r.id).reduce((m, q) => Math.max(m, q.shots.length), 0);
+  const record = data.rounds.length > 1 && x.shots.length > prevBest;
+  const top = x.ranked[0];
+  const hero = top ? '<div class="hero"><span class="eyebrow" style="color:inherit">Shot of the day</span><b>' +
+    (top.hio ? 'HOLE IN ONE' : top.beat > 0 ? 'Beat ' + top.beat + ' of ' + r.group : LEVEL_TITLES[top.lv].replace('!', '')) + ' · ' + esc(clubById(top.club).name) + '</b>Hole ' + top.hole + (top.ri >= 0 ? ' · ' + rangeLabels(clubById(top.club))[top.ri] : '') + '</div>'
+    : '<div class="hero"><b>You got out and played.</b>' + (r.cheers ? 'And you cheered ' + r.cheers + (r.cheers === 1 ? ' time' : ' times') + '. Great teammate!' : 'The good ones are coming.') + '</div>';
+  return '<div class="bar"><div><div class="eyebrow">' + esc(r.course) + ' · ' + r.holes + ' holes</div><h1 class="title" style="text-align:left">Your highlight reel</h1></div></div>' +
+    hero +
+    '<div class="tiles"><div class="tile"><b>' + x.shots.length + '</b><span>good shots</span></div><div class="tile"><b>' + x.beaten + '</b><span>partners beaten</span></div><div class="tile"><b>' + (r.cheers || 0) + '</b><span>cheers</span></div></div>' +
+    (record ? '<div class="banner">New record: most good shots in a round!</div>' : '') +
+    (x.ranked.length ? '<div class="list">' + x.ranked.slice(0, 4).map(shotLine).join('') + '</div>' : '') +
+    '<div class="muted" style="display:flex;justify-content:space-between;font-size:14px;padding:0 4px"><span>' + (r.score && x.strokes ? esc(x.scoreLine) : '') + '</span><span>' + (x.trusted ? 'Most used: ' + esc(clubById(x.trusted).name) : '') + '</span></div>' +
+    '<div class="grow"></div>' +
+    (ui.copied ? '<div class="banner">' + esc(ui.copied) + '</div>' : '') +
+    '<div class="foot"><button type="button" class="secondary" data-a="copy">Copy summary</button><button type="button" class="primary" data-a="done">Done</button></div>';
+}
+function vStats() {
+  const shots = allShots();
+  const rounds = data.rounds.length;
+  const cheers = data.rounds.reduce((a, r) => a + (r.cheers || 0), 0) + (data.cur ? data.cur.cheers || 0 : 0);
+  const beaten = shots.reduce((a, s) => a + (s.beat || 0), 0);
+  const counts = {};
+  shots.forEach((s) => { counts[s.club] = (counts[s.club] || 0) + 1; });
+  // Every round, newest first; tap one to see the whole round.
+  const all = data.rounds.concat(data.cur ? [data.cur] : []).slice().reverse();
+  const roundRows = all.map((r) => {
+    const vp = vsPar(r);
+    const right = r.score && vp.n ? vp.strokes + (vp.diff !== null ? ' · ' + diffShort(vp.diff) : '') : r.shots.length + ' good';
+    return '<button type="button" class="li" data-a="round" data-i="' + r.id + '"><span>' + shortDate(r) + esc(r.course) + (r === data.cur ? ' (now)' : '') + ' · ' + r.holes + ' holes</span>' +
+      '<span>' + right + ' <span class="go">›</span></span></button>';
+  }).join('');
+  // Range list: clubs with the highest share of Oops among the shots logged with them.
+  const oopsAll = data.rounds.concat(data.cur ? [data.cur] : []).flatMap((r) => r.oops || []);
+  const oc = {}, missBy = {}, missAll = {};
+  oopsAll.forEach((o) => { oc[o.club] = (oc[o.club] || 0) + 1; missBy[o.club] = missBy[o.club] || {}; missBy[o.club][o.miss] = (missBy[o.club][o.miss] || 0) + 1; missAll[o.miss] = (missAll[o.miss] || 0) + 1; });
+  const topOf = (m) => Object.keys(m).sort((a, b) => m[b] - m[a])[0];
+  const weak = Object.keys(oc).map((id) => ({ id, o: oc[id], tot: oc[id] + (counts[id] || 0) })).sort((a, b) => b.o / b.tot - a.o / a.tot || b.o - a.o).slice(0, 5);
+  const weakRows = weak.map((w) => '<div class="li"><span><b>' + esc(clubById(w.id).name) + '</b><br><span class="muted" style="font-size:13px">Most often: ' + esc(topOf(missBy[w.id])) + ' (' + missBy[w.id][topOf(missBy[w.id])] + ')</span></span>' +
+    '<span>' + w.o + ' of ' + w.tot + ' logged<br><span class="muted" style="font-size:13px;font-weight:600">' + Math.round(w.o / w.tot * 100) + '% oops</span></span></div>').join('');
+  const commonMiss = Object.keys(missAll).sort((a, b) => missAll[b] - missAll[a]).slice(0, 3).map((m) => esc(m) + ' (' + missAll[m] + ')').join(' · ');
+  const rangeCard = oopsOn() || oopsAll.length
+    ? '<div class="label">Range list: work on these <small>from your logged shots</small></div>' +
+      (weak.length ? '<div class="list">' + weakRows + '</div><div class="muted" style="font-size:14px">Most common misses: ' + commonMiss + '</div>'
+        : '<div class="card muted" style="font-size:14px">Tap Oops on screen 1 after a shot that didn\'t go well. Your weakest clubs show up here.</div>')
+    : '';
+  const ids = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const max = ids.length ? counts[ids[0]] : 1;
+  const rows = ids.map((id) => {
+    const c = clubById(id);
+    const best = shots.filter((s) => s.club === id && s.ri >= 0).reduce((m, s) => Math.max(m, s.ri), -1);
+    return '<div class="barrow"><span><b>' + c.short + '</b></span><span class="track"><span class="fill" style="display:block;width:' + Math.round(counts[id] / max * 100) + '%"></span></span>' +
+      '<span style="font-size:13px">' + counts[id] + (best >= 0 ? ' · best ' + rangeLabels(c)[best] : '') + '</span></div>';
+  }).join('');
+  return '<div class="bar"><button type="button" class="back" data-a="' + (data.cur ? 'home' : 'startscreen') + '">' + ICON.back + 'Back</button></div>' +
+    '<h1 class="title" style="text-align:left">My golf</h1>' +
+    '<div class="tiles"><div class="tile"><b>' + shots.length + '</b><span>good shots</span></div><div class="tile"><b>' + beaten + '</b><span>partners beaten</span></div><div class="tile"><b>' + cheers + '</b><span>cheers</span></div></div>' +
+    '<div class="muted" style="font-size:14px">' + rounds + (rounds === 1 ? ' round' : ' rounds') + ' finished' + (data.cur ? ' · 1 in progress' : '') + '</div>' +
+    (all.length ? '<div class="label">My rounds <small>tap one to see it all</small></div><div class="list">' + roundRows + '</div>' : '') +
+    rangeCard +
+    '<div class="label">Good shots by club</div>' +
+    '<div class="card">' + (rows || '<span class="muted">Your clubs show up here after your first good shot.</span>') + '</div>';
+}
+function shortDate(r) {
+  const d = new Date(r.started);
+  return isNaN(d) ? '' : d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) + ' · ';
+}
+const diffShort = (d) => (d === 0 ? 'E' : (d > 0 ? '+' : '−') + Math.abs(d));
+/* One round, hole by hole (scrolls). */
+function vRound() {
+  const r = data.rounds.concat(data.cur ? [data.cur] : []).find((q) => q.id === ui.roundId);
+  if (!r) { ui.screen = 'stats'; return vStats(); }
+  const vp = vsPar(r), x = roundSummary(r), oops = r.oops || [];
+  const d = new Date(r.started);
+  const when = isNaN(d) ? '' : d.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const showScore = r.score && vp.n > 0, showPar = !!r.pars;
+  const head = '<tr><th>Hole</th>' + (showPar ? '<th>Par</th>' : '') + (showScore ? '<th>Score</th>' + (showPar ? '<th>+/−</th>' : '') : '') + '<th>Good</th>' + (oops.length ? '<th>Oops</th>' : '') + '</tr>';
+  const rowFor = (label, holes, sum) => {
+    const par = showPar ? sumPars(holes.map((h) => r.pars[h - 1] || 0)) : 0;
+    const scoredH = holes.filter((h) => r.scores && r.scores[h]);
+    const strokes = scoredH.reduce((a, h) => a + r.scores[h], 0);
+    const parScored = showPar ? sumPars(scoredH.map((h) => r.pars[h - 1] || 0)) : 0;
+    const dd = scoredH.length ? strokes - parScored : null;
+    const good = r.shots.filter((s) => holes.includes(s.hole)).length, bad = oops.filter((o) => holes.includes(o.hole)).length;
+    return '<tr' + (sum ? ' class="sum"' : '') + '><td>' + label + '</td>' + (showPar ? '<td>' + par + '</td>' : '') +
+      (showScore ? '<td>' + (scoredH.length ? strokes : '–') + '</td>' + (showPar ? '<td class="' + (dd !== null && dd < 0 ? 'under' : '') + '">' + (dd === null ? '–' : diffShort(dd)) + '</td>' : '') : '') +
+      '<td>' + (good || (sum ? 0 : '')) + '</td>' + (oops.length ? '<td>' + (bad || (sum ? 0 : '')) + '</td>' : '') + '</tr>';
+  };
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+  let body = '';
+  for (let h = 1; h <= r.holes; h++) {
+    body += rowFor(h, [h], false);
+    if (r.holes === 18 && h === 9) body += rowFor('Out', range(1, 9), true);
+  }
+  if (r.holes === 18) body += rowFor('In', range(10, 18), true);
+  body += rowFor('Total', range(1, r.holes), true);
+  // Every shot, hole by hole.
+  let shotsHtml = '';
+  for (let h = 1; h <= r.holes; h++) {
+    const g = r.shots.filter((s) => s.hole === h), b = oops.filter((o) => o.hole === h);
+    if (!g.length && !b.length) continue;
+    const lines = g.map((s) => {
+      const c = clubById(s.club);
+      const what = s.hio ? 'HOLE IN ONE' : s.beat > 0 ? 'Beat ' + s.beat + ' of ' + r.group : capFirst(LEVEL_WORDS[s.lv]);
+      return '<div>' + esc(what) + ' · ' + esc(c.name) + (s.ri >= 0 ? ' · ' + rangeLabels(c)[s.ri] : '') + (s.tags && s.tags.length ? ' · ' + esc(s.tags.join(', ')) : '') + '</div>';
+    }).concat(b.map((o) => '<div class="bad">Oops · ' + esc(clubById(o.club).name) + ' · ' + esc(o.miss) + '</div>')).join('');
+    const sc = r.scores && r.scores[h] ? ' · ' + r.scores[h] + (r.pars ? ' (' + diffShort(r.scores[h] - r.pars[h - 1]) + ')' : '') : '';
+    shotsHtml += '<div class="holebox"><h3>Hole ' + h + (r.pars ? ' · Par ' + r.pars[h - 1] : '') + sc + '</h3>' + lines + '</div>';
+  }
+  return '<div class="bar"><button type="button" class="back" data-a="stats">' + ICON.back + 'My golf</button></div>' +
+    '<div><div class="eyebrow">' + esc(when) + ' · ' + r.holes + ' holes' + (r === data.cur ? ' · in progress' : '') + '</div><h1 class="title" style="text-align:left">' + esc(r.course) + '</h1></div>' +
+    (showScore ? '<div class="hero"><b>Total ' + vp.strokes + (vp.diff !== null ? ' · ' + vsText(vp.diff) : '') + '</b>' + (vp.n < r.holes ? vp.n + ' of ' + r.holes + ' holes scored' : 'All ' + r.holes + ' holes scored') + '</div>' : '') +
+    '<div class="tiles' + (oops.length ? ' four' : '') + '"><div class="tile"><b>' + x.shots.length + '</b><span>good shots</span></div><div class="tile"><b>' + x.beaten + '</b><span>partners beaten</span></div><div class="tile"><b>' + (r.cheers || 0) + '</b><span>cheers</span></div>' +
+    (oops.length ? '<div class="tile"><b>' + oops.length + '</b><span>oops</span></div>' : '') + '</div>' +
+    '<div class="label">Scorecard</div><table class="sc">' + head + body + '</table>' +
+    (shotsHtml ? '<div class="label">Every shot</div>' + shotsHtml : '<div class="muted">No shots logged in this round.</div>');
+}
+function vSettings() {
+  const s = S();
+  const tabs = [['buttons', 'Buttons'], ['sound', 'Sound'], ['bag', 'My Bag'], ['more', 'More']]
+    .map((t) => '<button type="button" class="' + (ui.tab === t[0] ? 'on' : '') + '" data-a="tab" data-i="' + t[0] + '">' + t[1] + '</button>').join('');
+  let body = '';
+  if (ui.tab === 'buttons') {
+    body = '<div class="setlist">' + BUTTON_SETS.map((b, i) => '<button type="button" class="setbtn ' + (s.set === i ? 'on' : '') + '" data-a="set" data-i="' + i + '"><b>' + (s.set === i ? '✓ ' : '') + b[0] + '</b><span>' + esc(b[1].join(' · ')) + '</span></button>').join('') + '</div>';
+  } else if (ui.tab === 'sound') {
+    const tg = (k, label, sub) => '<div class="toggle"><span><b>' + label + '</b><br><span class="muted" style="font-size:13px">' + sub + '</span></span><button type="button" class="switch ' + (s[k] ? 'on' : '') + '" data-a="toggle" data-i="' + k + '" aria-pressed="' + !!s[k] + '" aria-label="' + label + '"></button></div>';
+    body = '<div class="card" style="padding-block:2px">' + tg('sound', 'Sound', 'Dings, chimes and the spoken message') + tg('voice', 'Read the message out loud', 'Uses your phone\'s built-in voice') +
+      tg('confetti', 'Confetti', 'On the celebration screen') + tg('auto', 'Go back on its own', 'After the celebration (not for a hole in one)') + '</div>';
+  } else if (ui.tab === 'bag') {
+    body = '<p class="muted" style="margin:0">Tap the clubs you carry. They show on the club screen.</p><div class="bag">' +
+      CLUBS.map((c) => '<button type="button" class="' + (s.bag.includes(c.id) ? 'on' : '') + '" data-a="bag" data-i="' + c.id + '" aria-pressed="' + s.bag.includes(c.id) + '">' + c.short + '</button>').join('') + '</div>';
+  } else {
+    body = '<div class="card toggle"><span><b>Track everything</b><br><span class="muted" style="font-size:13px">Shows the Oops button on screen 1 for shots that didn\'t go well, and a range list in My golf showing your weakest clubs. You can also hide or show it from the ☰ menu.</span></span>' +
+      '<button type="button" class="switch ' + (oopsOn() ? 'on' : '') + '" data-a="oopstoggle" aria-pressed="' + oopsOn() + '" aria-label="Track everything"></button></div>' +
+      '<div class="field"><span class="lbl">Distances</span><div class="seg">' +
+      [['yd', 'Yards and feet'], ['m', 'Metres']].map((u) => '<button type="button" class="' + (s.units === u[0] ? 'on' : '') + '" data-a="units" data-i="' + u[0] + '">' + u[1] + '</button>').join('') + '</div></div>' +
+      '<button type="button" class="secondary" data-a="gps">Test GPS</button>' +
+      '<p class="muted" style="margin:0;font-size:13px">Starting distance ranges are typical for an average golfer. Your rounds are saved on this phone only.</p>' +
+      (data.rounds.length || data.cur ? '<button type="button" class="secondary" data-a="wipe" style="border-color:var(--rose);color:var(--rose-ink)">' + (ui.wipeAsk ? 'Tap again to delete all rounds' : 'Delete all my rounds') + '</button>' : '');
+  }
+  return '<div class="bar"><button type="button" class="back" data-a="' + (data.cur ? 'home' : 'startscreen') + '">' + ICON.back + 'Done</button><h1 style="font-size:20px">Settings</h1></div>' +
+    '<div class="tabs">' + tabs + '</div><div class="grow" style="display:flex;flex-direction:column;gap:10px">' + body + '</div>';
+}
+
+/* ---------- GPS test (trial: does this phone let the page read location?) ---------- */
+// Distance between two points on the earth (haversine), mean earth radius 6,371,008.8 m. 1 yd = 0.9144 m exactly.
+function metresBetween(a, b) {
+  const R = 6371008.8, rad = (d) => d * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const ydOf = (m) => m / 0.9144;
+function gpsCheckPolicy() {
+  const g = ui.gps;
+  try {
+    const pol = document.permissionsPolicy || document.featurePolicy;
+    g.policy = pol && pol.allowsFeature ? (pol.allowsFeature('geolocation') ? 'allowed' : 'blocked by the page frame') : 'cannot tell';
+  } catch (e) { g.policy = 'cannot tell'; }
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then((r) => { g.perm = r.state; if (ui.screen === 'gps') render(); }, () => {});
+    }
+  } catch (e) { /* not supported */ }
+}
+function gpsRead(then) {
+  const g = ui.gps;
+  if (!navigator.geolocation) { g.state = 'err'; g.msg = 'This browser has no location access at all.'; render(); return; }
+  g.state = 'wait'; g.msg = ''; render();
+  const t0 = Date.now();
+  navigator.geolocation.getCurrentPosition((pos) => {
+    g.state = 'ok';
+    g.fix = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, secs: (Date.now() - t0) / 1000 };
+    g.reads = (g.reads || 0) + 1;
+    if (then) then(g.fix);
+    render();
+  }, (err) => {
+    g.state = 'err';
+    g.msg = err.code === 1 ? 'Blocked. The phone or the Claude app did not let this page use location.'
+      : err.code === 2 ? 'No location fix. Try outside with open sky.'
+      : err.code === 3 ? 'Timed out after 20 seconds. Try outside with open sky.'
+      : 'Error: ' + (err.message || 'unknown');
+    g.code = err.code;
+    render();
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+function vGps() {
+  const g = ui.gps;
+  const yd = (m) => Math.round(ydOf(m)) + ' yd (' + Math.round(m) + ' m)';
+  let out = '';
+  if (g.state === 'wait') out = '<div class="card"><b>Reading your location…</b><br><span class="muted">The phone may ask to allow location. Tap Allow.</span></div>';
+  else if (g.state === 'err') out = '<div class="card" style="border-color:var(--rose)"><b>' + esc(g.msg) + '</b>' + (g.code ? '<br><span class="muted">Error code ' + g.code + '</span>' : '') + '</div>';
+  else if (g.state === 'ok') {
+    const f = g.fix;
+    out = '<div class="card"><b>GPS works on this phone.</b><br>Accurate to about ' + yd(f.acc) + '.<br><span class="muted" style="font-size:13px">' +
+      f.lat.toFixed(6) + ', ' + f.lon.toFixed(6) + ' · took ' + f.secs.toFixed(1) + ' s · reading ' + g.reads + '</span></div>';
+  }
+  let markOut = '';
+  if (g.mark) {
+    markOut = '<div class="card"><b>Spot marked</b> (accurate to about ' + yd(g.mark.acc) + ')' +
+      (g.dist !== undefined ? '<br><span style="font-family:var(--font-display);font-size:30px;font-weight:700">' + Math.round(ydOf(g.dist)) + ' yd</span> <span class="muted">' + Math.round(g.dist) + ' m from the mark</span>' +
+        '<br><span class="muted" style="font-size:13px">Could be off by up to about ' + yd(g.mark.acc + g.fix.acc) + ' (both readings\' accuracy added).</span>' : '<br><span class="muted">Walk somewhere, then tap Distance from mark.</span>') + '</div>';
+  }
+  return '<div class="bar"><button type="button" class="back" data-a="' + (data.cur ? 'home' : 'startscreen') + '">' + ICON.back + 'Done</button><h1 style="font-size:20px">Test GPS</h1></div>' +
+    '<p class="muted" style="margin:0">A test to see whether this phone lets Happy Golfer use GPS inside the Claude app. Nothing here is saved.</p>' +
+    '<button type="button" class="primary" data-a="gpsread"' + (g.state === 'wait' ? ' disabled' : '') + '>Where am I?</button>' + out +
+    '<div class="foot"><button type="button" class="secondary" data-a="gpsmark"' + (g.state === 'wait' ? ' disabled' : '') + '>Mark this spot</button>' +
+    '<button type="button" class="secondary" data-a="gpsdist"' + (!g.mark || g.state === 'wait' ? ' disabled style="opacity:0.4"' : '') + '>Distance from mark</button></div>' + markOut +
+    '<p class="muted" style="margin:0;font-size:13px">To check it: mark a spot, pace off a distance you know (or walk to a yardage marker), then tap Distance from mark.</p>' +
+    '<div class="card" style="font-size:13px"><b>For Claude</b><br>Page frame allows location: ' + esc(g.policy || '…') + '<br>Phone permission: ' + esc(g.perm || 'cannot tell') +
+    '<br>Secure page: ' + (window.isSecureContext ? 'yes' : 'no') + '<br>Location feature present: ' + (navigator.geolocation ? 'yes' : 'no') + '</div>';
+}
+
+function render() {
+  const app = document.getElementById('app');
+  const v = { start: vStart, home: vHome, clubs: vClubs, club: vClub, oopsclub: vOopsClub, partners: vPartners, cele: vCele, recap: vRecap, stats: vStats, round: vRound, settings: vSettings, gps: vGps }[ui.screen] || vStart;
+  if (!['start', 'settings', 'stats', 'round', 'recap', 'cele', 'gps'].includes(ui.screen) && !data.cur) ui.screen = 'start';
+  // Main screens never scroll; the behind-the-scenes screens may.
+  const scrolls = ['stats', 'round', 'settings', 'recap', 'gps'].includes(ui.screen);
+  const toTop = ui.lastScreen !== ui.screen;
+  app.classList.toggle('scroll', scrolls);
+  ui.lastScreen = ui.screen;
+  setTimeout(() => { if (toTop) app.scrollTop = 0; }, 0);
+  const focusId = document.activeElement && document.activeElement.id;
+  app.innerHTML = (ui.screen === 'start' ? vStart : v)();
+  if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }
+  fitScreen();
+}
+/* Main screens must never scroll or overlap. Measure what was drawn and tighten until it fits. */
+function overflows(app) {
+  if (app.scrollHeight > app.clientHeight + 1) return true;
+  for (const box of app.querySelectorAll('.levels, .clubgrid, .misses')) {
+    const b = box.getBoundingClientRect();
+    for (const k of box.children) { const r = k.getBoundingClientRect(); if (r.bottom > b.bottom + 1 || r.top < b.top - 1) return true; }
+  }
+  return false;
+}
+function fitScreen() {
+  const app = document.getElementById('app');
+  app.classList.remove('tight', 'tighter');
+  if (app.classList.contains('scroll')) return;
+  if (!overflows(app)) return;
+  app.classList.add('tight');
+  if (overflows(app)) app.classList.add('tighter');
+}
+window.addEventListener('resize', () => fitScreen());
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitScreen());
+
+/* ---------- one click handler for the whole app ---------- */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]');
+  if (!el) return;
+  if (el.classList.contains('sheet') && e.target !== el) return;
+  const a = el.dataset.a, i = el.dataset.i;
+  const r = data.cur;
+  switch (a) {
+    case 'course': ui.start.course = data.courses[+i]; render(); break;
+    case 'known': ui.start.course = COURSE_BOOK[+i].name; render(); break;
+    case 'holes': ui.start.holes = +i; render(); break;
+    case 'tee': ui.start.tee = +i; render(); break;
+    case 'grp': ui.start.group = Math.max(0, Math.min(7, ui.start.group + +i)); render(); break;
+    case 'startscore': ui.start.score = !ui.start.score; render(); break;
+    case 'start': startRound(); break;
+    case 'lv': pickLevel(+i); break;
+    case 'partners': go('partners'); break;
+    case 'beat': ui.beat = +i; ui.clubId = null; ui.oopsMode = false; play('ding', +i); go('clubs'); break;
+    case 'grp2': r.group = Math.max(1, Math.min(7, r.group + +i)); save(); render(); break;
+    case 'cheer': cheer(); break;
+    case 'club': if (ui.oopsMode) { ui.clubId = i; go('oopsclub'); } else pickClub(i); break;
+    case 'oops': ui.oopsMode = true; ui.beat = 0; ui.clubId = null; go('clubs'); break;
+    case 'miss': logOops((MISSES[clubById(ui.clubId).pool] || IRON_MISSES)[+i]); break;
+    case 'round': ui.roundId = +i; go('round'); break;
+    case 'clubs': go('clubs'); break;
+    case 'tag': { const t = clubById(ui.clubId).tags[+i]; ui.tags = ui.tags.includes(t) ? ui.tags.filter((x) => x !== t) : ui.tags.concat([t]); render(); break; }
+    case 'another': chooseLines(); render(); break;
+    case 'range': logShot(+i, false); break;
+    case 'hio': logShot(-1, true); break;
+    case 'home': hush(); go('home'); break;
+    case 'undo': undo(); break;
+    case 'holed': holedOut(); break;
+    case 'oopstoggle': S().oops = !oopsOn(); save(); ui.sheet = false; render(); break;
+    case 'sound': if (!S().sound) { S().sound = true; play('ding', 1, true); } else { S().sound = false; hush(); } save(); render(); break;
+    case 'stroke': { const n = Math.max(0, (r.scores[r.hole] || 0) + +i); if (n) r.scores[r.hole] = n; else delete r.scores[r.hole]; save(); render(); break; }
+    case 'scorehide': ui.scoreHidden = !ui.scoreHidden; render(); break;
+    case 'next': r.hole = Math.min(r.holes, r.hole + 1); save(); render(); break;
+    case 'prevhole': r.hole = Math.max(1, r.hole - 1); save(); ui.sheet = false; render(); break;
+    case 'finish': finishRound(); break;
+    case 'discard': if (ui.discardAsk) { data.cur = null; ui.discardAsk = false; save(); go('start'); } else { ui.discardAsk = true; el.textContent = 'Tap again to throw it away'; } break;
+    case 'menu': ui.sheet = true; ui.discardAsk = false; render(); break;
+    case 'closesheet': ui.sheet = false; render(); break;
+    case 'settings': ui.wipeAsk = false; go('settings'); break;
+    case 'stats': go('stats'); break;
+    case 'gps': ui.gps = ui.gps || { state: 'idle' }; gpsCheckPolicy(); go('gps'); break;
+    case 'gpsread': gpsRead(); break;
+    case 'gpsmark': gpsRead((f) => { ui.gps.mark = f; delete ui.gps.dist; }); break;
+    case 'gpsdist': if (ui.gps.mark) gpsRead((f) => { ui.gps.dist = metresBetween(ui.gps.mark, f); }); break;
+    case 'startscreen': go('start'); break;
+    case 'tab': ui.tab = i; ui.wipeAsk = false; render(); break;
+    case 'set': S().set = +i; save(); render(); break;
+    case 'toggle': S()[i] = !S()[i]; if (i === 'sound' && S().sound) play('ding', 1, true); if (!S().sound || !S().voice) hush(); save(); render(); break;
+    case 'bag': { const b = S().bag; if (b.includes(i)) { if (b.length > 1) S().bag = b.filter((x) => x !== i); } else S().bag = CLUBS.map((c) => c.id).filter((x) => b.includes(x) || x === i); save(); render(); break; }
+    case 'units': S().units = i; save(); render(); break;
+    case 'wipe': if (ui.wipeAsk) { data = freshData(); ui.wipeAsk = false; save(); go('start'); } else { ui.wipeAsk = true; render(); } break;
+    case 'copy': copySummary(); break;
+    case 'done': ui.copied = ''; go('start'); break;
+  }
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'teesel') { ui.start.tee = +e.target.value; return; }
+  if (e.target.id !== 'coursesel') return;
+  const v = e.target.value, st = ui.start;
+  st.pick = v; st.tee = undefined;
+  if (v.startsWith('k:')) { const k = COURSE_BOOK[+v.slice(2)]; st.course = k.name; st.holes = k.pars.length === 9 ? 9 : 18; }
+  else if (v.startsWith('r:')) st.course = data.courses[+v.slice(2)];
+  else st.course = '';
+  render();
+  if (v === 'other') { const c = document.getElementById('course'); if (c) c.focus(); }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'course') { ui.start.course = e.target.value; const f = document.getElementById('found'); if (f) f.textContent = foundText(e.target.value); } });
+
+function copySummary() {
+  const r = ui.recap, x = roundSummary(r);
+  const top = x.ranked[0];
+  const lines = ['Happy Golfer: ' + r.course + ', ' + r.holes + ' holes',
+    x.shots.length + ' good shots, ' + x.beaten + ' partners beaten, ' + (r.cheers || 0) + ' cheers'];
+  if (top) lines.push('Shot of the day: ' + (top.hio ? 'HOLE IN ONE' : top.beat > 0 ? 'beat ' + top.beat + ' of ' + r.group : LEVEL_WORDS[top.lv]) + ' with my ' + clubById(top.club).name + ' on hole ' + top.hole);
+  if (r.score && x.strokes) lines.push(x.scoreLine);
+  const text = lines.join('\n');
+  const done = (msg) => { ui.copied = msg; render(); };
+  try {
+    navigator.clipboard.writeText(text).then(() => done('Copied. Paste it into a text or post.'), () => done(text));
+  } catch (e) { done(text); }
+}
+
+render();
+})();
+</script>
+
+</body>
+</html>
