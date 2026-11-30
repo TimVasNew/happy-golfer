@@ -1227,37 +1227,66 @@ function gpsCheckPolicy() {
     }
   } catch (e) { /* not supported */ }
 }
+/* One position = listen up to 20 s, drop the first reading (often old or rough), keep readings within 10 m
+   accuracy, and average the best 5 (weighted by 1/accuracy²). A single first reading can be 10-30 m off. */
+const GPS_GOOD_M = 10, GPS_WANT = 5, GPS_MIN_MS = 5000, GPS_MAX_MS = 20000;
 function gpsRead(then) {
   const g = ui.gps;
   if (!navigator.geolocation) { g.state = 'err'; g.msg = 'This browser has no location access at all.'; render(); return; }
-  g.state = 'wait'; g.msg = ''; render();
-  const t0 = Date.now();
-  navigator.geolocation.getCurrentPosition((pos) => {
-    g.state = 'ok';
-    g.fix = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy, secs: (Date.now() - t0) / 1000 };
-    g.reads = (g.reads || 0) + 1;
+  g.state = 'wait'; g.msg = ''; g.live = null; render();
+  const t0 = Date.now(), samples = [];
+  let done = false, id = null, guard = null;
+  const stop = () => { done = true; if (id !== null) navigator.geolocation.clearWatch(id); clearTimeout(guard); };
+  const finish = () => {
+    if (done) return;
+    stop();
+    if (!samples.length) { g.state = 'err'; g.code = g.lastErr || 3; g.msg = 'No location fix in 20 seconds. Try outside with open sky.'; render(); return; }
+    const pool = samples.length > 1 ? samples.slice(1) : samples;
+    const best = pool.slice().sort((a, b) => a.acc - b.acc).slice(0, GPS_WANT);
+    let w = 0, lat = 0, lon = 0;
+    for (const x of best) { const k = 1 / (x.acc * x.acc); w += k; lat += x.lat * k; lon += x.lon * k; }
+    const accs = best.map((x) => x.acc).sort((a, b) => a - b);
+    const acc = accs[Math.floor(accs.length / 2)]; // median accuracy of the readings used (honest, not the averaged best case)
+    g.fix = { lat: lat / w, lon: lon / w, acc: acc, secs: (Date.now() - t0) / 1000, n: best.length, weak: acc > GPS_GOOD_M };
+    g.state = 'ok'; g.reads = (g.reads || 0) + 1;
     if (then) then(g.fix);
     render();
+  };
+  id = navigator.geolocation.watchPosition((pos) => {
+    if (done) return;
+    samples.push({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy });
+    g.live = { acc: pos.coords.accuracy, n: samples.length };
+    const good = samples.slice(1).filter((x) => x.acc <= GPS_GOOD_M).length;
+    if (Date.now() - t0 >= GPS_MIN_MS && good >= GPS_WANT) finish();
+    else if (ui.screen === 'gps') render();
   }, (err) => {
+    if (done) return;
+    // Only "blocked" ends it now; a passing no-fix or timeout while GPS settles just keeps listening (the 20 s guard decides).
+    if (err.code !== 1) { g.lastErr = err.code; return; }
+    stop();
     g.state = 'err';
-    g.msg = err.code === 1 ? 'Blocked. The phone or the Claude app did not let this page use location.'
+    g.msg = err.code === 1 ? 'Blocked. The phone did not let this page use location.'
       : err.code === 2 ? 'No location fix. Try outside with open sky.'
-      : err.code === 3 ? 'Timed out after 20 seconds. Try outside with open sky.'
+      : err.code === 3 ? 'No location fix in 20 seconds. Try outside with open sky.'
       : 'Error: ' + (err.message || 'unknown');
     g.code = err.code;
     render();
-  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }, { enableHighAccuracy: true, timeout: GPS_MAX_MS, maximumAge: 0 });
+  guard = setTimeout(finish, GPS_MAX_MS);
 }
 function vGps() {
   const g = ui.gps;
   const yd = (m) => Math.round(ydOf(m)) + ' yd (' + Math.round(m) + ' m)';
   let out = '';
-  if (g.state === 'wait') out = '<div class="card"><b>Reading your location…</b><br><span class="muted">The phone may ask to allow location. Tap Allow.</span></div>';
+  if (g.state === 'wait') out = '<div class="card"><b>Getting a good fix… hold still</b><br>' +
+    (g.live ? 'Accuracy now about ' + yd(g.live.acc) + ' · reading ' + g.live.n : '<span class="muted">The phone may ask to allow location. Tap Allow.</span>') +
+    '<br><span class="muted" style="font-size:13px">Takes 5 to 20 seconds.</span></div>';
   else if (g.state === 'err') out = '<div class="card" style="border-color:var(--rose)"><b>' + esc(g.msg) + '</b>' + (g.code ? '<br><span class="muted">Error code ' + g.code + '</span>' : '') + '</div>';
   else if (g.state === 'ok') {
     const f = g.fix;
-    out = '<div class="card"><b>GPS works on this phone.</b><br>Accurate to about ' + yd(f.acc) + '.<br><span class="muted" style="font-size:13px">' +
-      f.lat.toFixed(6) + ', ' + f.lon.toFixed(6) + ' · took ' + f.secs.toFixed(1) + ' s · reading ' + g.reads + '</span></div>';
+    out = '<div class="card"' + (f.weak ? ' style="border-color:var(--rose)"' : '') + '><b>' + (f.weak ? 'Weak GPS fix' : 'GPS works on this phone.') + '</b><br>Accurate to about ' + yd(f.acc) + ' (' + f.n + ' readings averaged).' +
+      (f.weak ? '<br>Distances will be off. Stand in the open, and check iPhone Settings › Privacy &amp; Security › Location Services › Safari Websites › Precise Location is on.' : '') +
+      '<br><span class="muted" style="font-size:13px">' + f.lat.toFixed(6) + ', ' + f.lon.toFixed(6) + ' · took ' + f.secs.toFixed(1) + ' s · fix ' + g.reads + '</span></div>';
   }
   let markOut = '';
   if (g.mark) {
