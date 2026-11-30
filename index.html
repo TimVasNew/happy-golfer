@@ -417,6 +417,18 @@ const COURSE_TEES = {
   "Two Eagles": [{ name: "Black", yards: [325, 163, 334, 198, 343, 145, 176, 472, 155, 178, 528, 168, 334, 327, 160, 416, 180, 407] }, { name: "Black/White", yards: [325, 163, 276, 163, 343, 145, 150, 442, 155, 150, 507, 168, 286, 327, 160, 370, 180, 407] }, { name: "White", yards: [291, 143, 276, 163, 317, 113, 150, 442, 135, 150, 507, 155, 286, 297, 124, 370, 146, 382] }, { name: "Red", yards: [281, 133, 245, 125, 305, 102, 124, 358, 105, 107, 438, 88, 229, 280, 94, 322, 105, 344] }],
   "Michaelbrook Ranch": [{ name: "Blue", yards: [288, 104, 181, 264, 142, 266, 129, 208, 221, 111, 146, 304, 94, 259, 119, 346, 243, 296] }, { name: "Red", yards: [269, 94, 163, 240, 124, 254, 120, 151, 213, 97, 104, 274, 78, 244, 110, 330, 230, 287] }]
 };
+/* Middle of each green [lat, lon] by hole, from OpenStreetMap (map data © OpenStreetMap contributors, ODbL), pulled 2026-11-29.
+   Checked against the app's pars and every tee's card length (map hole length within 10% of the card range).
+   null = left out after checks (Quail 14, Quail 18 rebuilt as a par 3, Shannon Lake 14): learned from the golfer's first putt instead. */
+const COURSE_GREENS = {
+  "Two Eagles": [[49.83579, -119.606052], [49.835118, -119.60606], [49.833259, -119.609362], [49.833139, -119.612482], [49.834434, -119.608906], [49.83546, -119.609127], [49.83435, -119.606927], [49.837076, -119.609809], [49.838756, -119.608256], [49.837547, -119.60388], [49.833255, -119.603615], [49.831766, -119.603175], [49.829372, -119.600546], [49.831329, -119.602921], [49.831365, -119.606184], [49.834059, -119.605035], [49.835358, -119.605348], [49.837832, -119.606876]],
+  "Shannon Lake": [[49.857195, -119.607603], [49.857081, -119.606384], [49.860742, -119.608023], [49.862173, -119.610095], [49.867389, -119.607546], [49.863837, -119.609908], [49.861675, -119.612687], [49.858205, -119.608671], [49.860396, -119.611765], [49.862913, -119.61125], [49.866986, -119.606911], [49.868408, -119.609491], [49.870162, -119.612834], null, [49.867944, -119.609415], [49.866748, -119.609391], [49.863666, -119.611673], [49.860662, -119.610824]],
+  "Harvest Golf Club": [[49.856439, -119.419314], [49.852042, -119.422117], [49.854419, -119.42327], [49.855032, -119.422373], [49.854248, -119.424557], [49.850999, -119.42255], [49.850571, -119.422133], [49.85119, -119.426276], [49.855296, -119.425139], [49.857165, -119.426351], [49.857956, -119.432653], [49.854527, -119.430624], [49.856659, -119.427979], [49.852586, -119.428093], [49.849401, -119.429046], [49.848293, -119.427161], [49.852215, -119.427582], [49.855737, -119.426093]],
+  "Kelowna Golf & Country Club": [[49.896039, -119.453506], [49.897584, -119.453581], [49.900589, -119.453118], [49.89739, -119.452676], [49.895873, -119.447204], [49.891977, -119.447185], [49.889489, -119.448299], [49.888884, -119.453015], [49.890546, -119.453423], [49.895255, -119.452528], [49.895481, -119.447433], [49.891929, -119.450936], [49.890871, -119.450878], [49.88943, -119.45266], [49.891629, -119.451972], [49.894979, -119.448791], [49.894488, -119.451081], [49.891931, -119.45285]],
+  "Tower Ranch": [[49.91081, -119.34143], [49.907917, -119.346238], [49.913646, -119.348069], [49.917741, -119.347128], [49.916573, -119.345715], [49.91142, -119.345126], [49.909423, -119.345383], [49.910576, -119.342027], [49.913197, -119.339305], [49.909666, -119.336419], [49.906557, -119.335819], [49.904028, -119.33592], [49.906246, -119.332855], [49.905031, -119.334814], [49.908713, -119.334356], [49.912806, -119.33549], [49.917533, -119.338603], [49.914418, -119.339619]],
+  "Okanagan Golf Club: Bear": [[49.951919, -119.39657], [49.948399, -119.396108], [49.947781, -119.392236], [49.948471, -119.394484], [49.951275, -119.393171], [49.952196, -119.393309], [49.94896, -119.395462], [49.951595, -119.396207], [49.955472, -119.393211], [49.959496, -119.392125], [49.961045, -119.39175], [49.961328, -119.396206], [49.966354, -119.397243], [49.966176, -119.399178], [49.962771, -119.397305], [49.957753, -119.395618], [49.960418, -119.394285], [49.956247, -119.394155]],
+  "Okanagan Golf Club: Quail": [[49.952252, -119.39742], [49.948306, -119.397137], [49.949368, -119.400623], [49.947927, -119.402641], [49.950402, -119.403201], [49.953264, -119.4068], [49.956121, -119.40661], [49.953104, -119.405117], [49.956456, -119.405483], [49.958161, -119.402787], [49.959187, -119.402574], [49.962894, -119.401493], [49.966283, -119.402831], null, [49.966603, -119.39969], [49.963449, -119.398238], [49.958228, -119.398696], null]
+};
 const teesFor = (k) => (k && COURSE_TEES[k.name]) || [];
 function defaultTee(k) {
   const tees = teesFor(k);
@@ -787,7 +799,7 @@ function logShot(ri, hio) {
   const chips = [club.name + (rangeTxt ? ' · ' + rangeTxt : '')]
     .concat(s.beat > 0 ? [s.beat >= r.group ? 'Beat all ' + r.group : 'Beat ' + s.beat + ' of ' + r.group] : [], s.tags);
   s.strokes = addStrokes(r, 1);
-  r.shots.push(s); save();
+  r.shots.push(s); save(); gpsTagShot(s);
   // Score keeping on: a putt asks "Did it go in?"; a hole in one is in, so its button moves to the next hole.
   // A putt tagged as holed is in: move to the next hole straight away (Undo moves back).
   const holedTag = club.putter && s.tags.some((t) => HOLED_TAGS.includes(t));
@@ -825,7 +837,7 @@ function logOops(miss) {
   // A three-putt or four-putt is that many strokes and the ball is in; any other Oops is one stroke.
   const multi = { 'Three-putt': 3, 'Four-putt': 4 }[miss] || 1;
   const o = { club: club.id, miss: miss, hole: r.hole, t: Date.now(), strokes: addStrokes(r, multi) };
-  r.oops.push(o);
+  r.oops.push(o); gpsTagShot(o);
   // Three-putt / four-putt: the ball is in, so move to the next hole straight away (Undo moves back).
   if (r.score && multi > 1 && r.hole < r.holes) { o.advanced = true; r.hole += 1; }
   const ask = !r.score || multi > 1 ? '' : club.putter ? 'putt' : '';
@@ -1208,9 +1220,10 @@ function vSettings() {
       '<button type="button" class="switch ' + (oopsOn() ? 'on' : '') + '" data-a="oopstoggle" aria-pressed="' + oopsOn() + '" aria-label="Track everything"></button></div>' +
       '<div class="field"><span class="lbl">Distances</span><div class="seg">' +
       [['yd', 'Yards and feet'], ['m', 'Metres']].map((u) => '<button type="button" class="' + (s.units === u[0] ? 'on' : '') + '" data-a="units" data-i="' + u[0] + '">' + u[1] + '</button>').join('') + '</div></div>' +
-      '<div class="card toggle"><span><b>GPS shot distance</b><br><span class="muted" style="font-size:13px">Mark my spot at the tee, then At my ball when you get there. Measures straight-line distance. Not for putts. Doesn\'t work inside the Claude app.</span></span>' +
+      '<div class="card toggle"><span><b>GPS shot distance</b><br><span class="muted" style="font-size:13px">Every shot you log records where you hit from. At your ball, tap 📍 to see how far it went and the yards to the middle of the green. Straight-line distance; putts aren\'t measured. Doesn\'t work inside the Claude app.</span></span>' +
       '<button type="button" class="switch ' + (gpsOn() ? 'on' : '') + '" data-a="gpstoggle" aria-pressed="' + gpsOn() + '" aria-label="GPS shot distance"></button></div>' +
       '<button type="button" class="secondary" data-a="gps">Test GPS</button>' +
+      '<p class="muted" style="margin:0;font-size:13px">Greens for Okanagan Bear and Quail, Tower Ranch, Harvest, Two Eagles, Shannon Lake and Kelowna G&amp;CC: map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Other courses learn each green from your first putt there.</p>' +
       '<p class="muted" style="margin:0;font-size:13px">Starting distance ranges are typical for an average golfer. Your rounds are saved on this phone only.</p>' +
       (data.rounds.length || data.cur ? '<button type="button" class="secondary" data-a="wipe" style="border-color:var(--rose);color:var(--rose-ink)">' + (ui.wipeAsk ? 'Tap again to delete all rounds' : 'Delete all my rounds') + '</button>' : '');
   }
@@ -1288,12 +1301,50 @@ function gpsRead(then) {
 // On by default only where location can work (its own page, not inside the Claude app's frame).
 const gpsOn = () => (typeof S().gps === 'boolean' ? S().gps : window.self === window.top && !!navigator.geolocation);
 function distText(m) { return S().units === 'm' ? Math.round(m) + ' m' : Math.round(ydOf(m)) + ' yd'; } // 1 yd = 0.9144 m exactly
-const markNow = (r) => (r && r.mark && r.mark.hole === r.hole ? r.mark : null);
-function lastShotSince(r, mark) {
-  if (!mark) return null;
+// Physical hole on the course (an 18-hole round on a 9-hole course plays the nine twice).
+function courseHole(r, h) {
+  const k = findCourse(r.course);
+  return { key: k ? k.name : r.course, h: k && k.pars.length < r.holes ? ((h - 1) % k.pars.length) + 1 : h };
+}
+function greenFor(r, h) {
+  const c = courseHole(r, h);
+  const m = COURSE_GREENS[c.key] && COURSE_GREENS[c.key][c.h - 1];
+  if (m) return { lat: m[0], lon: m[1], src: 'map' };
+  const l = data.greens && data.greens[c.key] && data.greens[c.key][c.h];
+  return l ? { lat: l.lat, lon: l.lon, src: 'learned' } : null;
+}
+const entries = (r) => r.shots.concat(r.oops || []);
+function lastOnHole(r, h, before) {
   let best = null;
-  for (const x of r.shots.concat(r.oops || [])) if (x.t > mark.t && x.hole === mark.hole && (!best || x.t > best.t)) best = x;
+  for (const x of entries(r)) if (x.hole === h && (before === undefined || x.t < before) && (!best || x.t > best.t)) best = x;
   return best;
+}
+/* Every logged shot records where it was hit from (you log it standing where you swung).
+   The next shot logged on the hole is hit from where the last one finished, so it measures the last one too. */
+function gpsTagShot(x) {
+  if (!gpsOn()) return;
+  const r = data.cur;
+  const apply = (f) => {
+    x.from = { lat: Math.round(f.lat * 1e6) / 1e6, lon: Math.round(f.lon * 1e6) / 1e6, acc: Math.round(f.acc) };
+    const prev = lastOnHole(r, x.hole, x.t);
+    // Only if logged within 10 minutes of the last shot (logging later, from the cart, would measure the wrong spot).
+    if (prev && prev.from && !prev.gps && !clubById(prev.club).putter && x.t - prev.t < 600000) {
+      prev.gps = { m: Math.round(metresBetween(prev.from, x.from) * 10) / 10, acc: Math.round(prev.from.acc + x.from.acc), auto: true };
+    }
+    // Learn the green from the first putt on a hole the map doesn't have.
+    const firstPutt = clubById(x.club).putter && !entries(r).some((y) => y !== x && y.hole === x.hole && clubById(y.club).putter && y.t < x.t);
+    if (firstPutt && !greenFor(r, x.hole)) {
+      const c = courseHole(r, x.hole);
+      data.greens = data.greens || {};
+      data.greens[c.key] = data.greens[c.key] || {};
+      data.greens[c.key][c.h] = { lat: x.from.lat, lon: x.from.lon };
+    }
+    save();
+    if (ui.screen === 'home') render();
+  };
+  const bf = ui.ballFix;
+  if (bf && bf.hole === x.hole && Date.now() - bf.t < 180000) { ui.ballFix = null; apply(bf.fix); return; } // just measured at the ball: reuse it
+  getFix({ done: (f) => { if (!f.weak) apply(f); }, fail: () => {} });
 }
 function gpsNote(text) {
   ui.gpsNote = text;
@@ -1317,11 +1368,13 @@ function gpsStrip(r) {
   if (!gpsOn()) return '';
   const btn = (a, label, cls) => '<button type="button" class="gpsbar' + (cls ? ' ' + cls : '') + '"' + (a ? ' data-a="' + a + '"' : ' disabled') + '>' + label + '</button>';
   if (ui.gpsBusy) return btn('', '📍 Getting a good fix… ' + (ui.gpsLive ? 'about ' + distText(ui.gpsLive) : 'hold still'), 'busy');
-  if (ui.gpsNote) return btn('gpsmarkshot', '📍 ' + esc(ui.gpsNote), 'note');
-  const mark = markNow(r), last = lastShotSince(r, mark);
-  if (mark && last && !clubById(last.club).putter) return btn('gpsball', '📍 At my ball: measure', 'go');
-  if (mark && !last) return btn('gpsmarkshot', '📍 Marked. Hit, then log your shot', 'set');
-  return btn('gpsmarkshot', '📍 Mark my spot');
+  if (ui.gpsNote) return btn('gpsball', '📍 ' + esc(ui.gpsNote), 'note');
+  const last = lastOnHole(r, r.hole), green = greenFor(r, r.hole);
+  if (last && clubById(last.club).putter) return ''; // on the green
+  if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length) return btn('gpsball', '📍 ' + esc(ui.ballNote.text), 'note');
+  if (last && last.from) return btn('gpsball', '📍 At my ball: how far?', 'go');
+  if (green) return btn('gpsball', '📍 Distance to the green');
+  return '';
 }
 function vGps() {
   const g = ui.gps;
@@ -1435,14 +1488,21 @@ document.addEventListener('click', (e) => {
     case 'gps': ui.gps = ui.gps || { state: 'idle' }; gpsCheckPolicy(); go('gps'); break;
     case 'gpsread': gpsRead(); break;
     case 'gpstoggle': S().gps = !gpsOn(); save(); render(); break;
-    case 'gpsmarkshot': if (!ui.gpsBusy) gpsHomeFix((f) => { r.mark = { lat: f.lat, lon: f.lon, acc: f.acc, t: Date.now(), hole: r.hole }; gpsNote('Marked. Hit away!'); }); break;
     case 'gpsball': {
-      const mark = markNow(r), shot = lastShotSince(r, mark);
-      if (!ui.gpsBusy && mark && shot) gpsHomeFix((f) => {
-        const m = metresBetween(mark, f);
-        shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(mark.acc + f.acc) };
-        r.mark = { lat: f.lat, lon: f.lon, acc: f.acc, t: Date.now(), hole: r.hole }; // your ball is where the next shot starts
-        gpsNote(distText(m) + ' · ' + clubById(shot.club).name + '. Next shot marked.');
+      if (ui.gpsBusy) break;
+      const last = lastOnHole(r, r.hole), green = greenFor(r, r.hole);
+      const shot = last && last.from && !clubById(last.club).putter ? last : null;
+      if (!shot && !green) break;
+      gpsHomeFix((f) => {
+        const parts = [];
+        if (shot) {
+          const m = metresBetween(shot.from, f);
+          shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(shot.from.acc + f.acc) };
+          parts.push(clubById(shot.club).name + ' ' + distText(m));
+        }
+        if (green) parts.push(distText(metresBetween(f, green)) + ' to the green');
+        ui.ballNote = { text: parts.join(' · '), hole: r.hole, n: entries(r).length };
+        ui.ballFix = { fix: f, t: Date.now(), hole: r.hole }; // your next shot starts here
       });
       break;
     }
