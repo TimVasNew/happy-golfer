@@ -192,6 +192,15 @@ h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .seg.tees small { font-size: 11px; font-weight: 600; opacity: 0.8; }
 
 /* Short screens (e.g. inside the Claude app, or with the scorecard on): tighten so nothing overlaps */
+/* GPS shot distance strip on screen 1 */
+.gpsbar { flex: 0 0 auto; height: 40px; border-radius: 14px; border: 2px dashed var(--line-strong); background: var(--surface); color: var(--text);
+  font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 12px; }
+.gpsbar.set { border-style: solid; border-color: var(--mid); color: var(--sel-ink); }
+.gpsbar.go { border: 0; background: var(--blue); color: var(--on-blue); }
+.gpsbar.busy, .gpsbar.note { border-style: solid; border-color: var(--gold); }
+#app.tight .gpsbar { height: 36px; font-size: 14px; }
+#app.tighter .gpsbar { height: 32px; }
+
 /* Fit check (fitScreen) adds .tight, then .tighter, when a main screen doesn't fit (works inside the Claude app too) */
 #app.tight { gap: 7px; padding-block: 8px 10px; }
 #app.tight .title { font-size: clamp(20px, 6.2vw, 24px); }
@@ -938,6 +947,7 @@ function vHome() {
     '<button type="button" class="iconbtn ' + (sOn ? 'on' : '') + '" data-a="sound" aria-pressed="' + sOn + '">' + ICON.sound + (sOn ? (ui.soundBlocked ? 'Blocked' : 'On') : 'Off') + '</button>' +
     '<div class="count"><b>' + r.shots.length + '</b><span>good shots</span></div>' +
     '<button type="button" class="iconbtn" data-a="menu" aria-label="Menu">' + ICON.menu + '</button></div></div>' +
+    gpsStrip(r) +
     '<h1 class="title">How good was that?</h1>' +
     '<div class="levels grow">' + levels + '</div>' +
     '<div class="row2">' + (r.group > 0 ? '<button type="button" class="beat" data-a="partners">' + ICON.trophy + 'Beat My Partners</button>' : '') +
@@ -1166,8 +1176,8 @@ function vRound() {
     const lines = g.map((s) => {
       const c = clubById(s.club);
       const what = s.hio ? 'HOLE IN ONE' : s.beat > 0 ? 'Beat ' + s.beat + ' of ' + r.group : capFirst(LEVEL_WORDS[s.lv]);
-      return '<div>' + esc(what) + ' · ' + esc(c.name) + (s.ri >= 0 ? ' · ' + rangeLabels(c)[s.ri] : '') + (s.tags && s.tags.length ? ' · ' + esc(s.tags.join(', ')) : '') + '</div>';
-    }).concat(b.map((o) => '<div class="bad">Oops · ' + esc(clubById(o.club).name) + ' · ' + esc(o.miss) + '</div>')).join('');
+      return '<div>' + esc(what) + ' · ' + esc(c.name) + (s.ri >= 0 ? ' · ' + rangeLabels(c)[s.ri] : '') + (s.gps ? ' · <b>' + distText(s.gps.m) + ' GPS</b>' : '') + (s.tags && s.tags.length ? ' · ' + esc(s.tags.join(', ')) : '') + '</div>';
+    }).concat(b.map((o) => '<div class="bad">Oops · ' + esc(clubById(o.club).name) + ' · ' + esc(o.miss) + (o.gps ? ' · ' + distText(o.gps.m) + ' GPS' : '') + '</div>')).join('');
     const sc = r.scores && r.scores[h] ? ' · ' + r.scores[h] + (r.pars ? ' (' + diffShort(r.scores[h] - r.pars[h - 1]) + ')' : '') : '';
     shotsHtml += '<div class="holebox"><h3>Hole ' + h + (r.pars ? ' · Par ' + r.pars[h - 1] : '') + sc + '</h3>' + lines + '</div>';
   }
@@ -1198,6 +1208,8 @@ function vSettings() {
       '<button type="button" class="switch ' + (oopsOn() ? 'on' : '') + '" data-a="oopstoggle" aria-pressed="' + oopsOn() + '" aria-label="Track everything"></button></div>' +
       '<div class="field"><span class="lbl">Distances</span><div class="seg">' +
       [['yd', 'Yards and feet'], ['m', 'Metres']].map((u) => '<button type="button" class="' + (s.units === u[0] ? 'on' : '') + '" data-a="units" data-i="' + u[0] + '">' + u[1] + '</button>').join('') + '</div></div>' +
+      '<div class="card toggle"><span><b>GPS shot distance</b><br><span class="muted" style="font-size:13px">Mark my spot at the tee, then At my ball when you get there. Measures straight-line distance. Not for putts. Doesn\'t work inside the Claude app.</span></span>' +
+      '<button type="button" class="switch ' + (gpsOn() ? 'on' : '') + '" data-a="gpstoggle" aria-pressed="' + gpsOn() + '" aria-label="GPS shot distance"></button></div>' +
       '<button type="button" class="secondary" data-a="gps">Test GPS</button>' +
       '<p class="muted" style="margin:0;font-size:13px">Starting distance ranges are typical for an average golfer. Your rounds are saved on this phone only.</p>' +
       (data.rounds.length || data.cur ? '<button type="button" class="secondary" data-a="wipe" style="border-color:var(--rose);color:var(--rose-ink)">' + (ui.wipeAsk ? 'Tap again to delete all rounds' : 'Delete all my rounds') + '</button>' : '');
@@ -1230,49 +1242,86 @@ function gpsCheckPolicy() {
 /* One position = listen up to 20 s, drop the first reading (often old or rough), keep readings within 10 m
    accuracy, and average the best 5 (weighted by 1/accuracy²). A single first reading can be 10-30 m off. */
 const GPS_GOOD_M = 10, GPS_WANT = 5, GPS_MIN_MS = 5000, GPS_MAX_MS = 20000;
-function gpsRead(then) {
-  const g = ui.gps;
-  if (!navigator.geolocation) { g.state = 'err'; g.msg = 'This browser has no location access at all.'; render(); return; }
-  g.state = 'wait'; g.msg = ''; g.live = null; render();
+function getFix(cb) {
+  if (!navigator.geolocation) { cb.fail(0, 'This browser has no location access at all.'); return; }
   const t0 = Date.now(), samples = [];
-  let done = false, id = null, guard = null;
+  let done = false, id = null, guard = null, lastErr = 0;
   const stop = () => { done = true; if (id !== null) navigator.geolocation.clearWatch(id); clearTimeout(guard); };
   const finish = () => {
     if (done) return;
     stop();
-    if (!samples.length) { g.state = 'err'; g.code = g.lastErr || 3; g.msg = 'No location fix in 20 seconds. Try outside with open sky.'; render(); return; }
+    if (!samples.length) { cb.fail(lastErr || 3, 'No location fix in 20 seconds. Try outside with open sky.'); return; }
     const pool = samples.length > 1 ? samples.slice(1) : samples;
     const best = pool.slice().sort((a, b) => a.acc - b.acc).slice(0, GPS_WANT);
     let w = 0, lat = 0, lon = 0;
     for (const x of best) { const k = 1 / (x.acc * x.acc); w += k; lat += x.lat * k; lon += x.lon * k; }
     const accs = best.map((x) => x.acc).sort((a, b) => a - b);
     const acc = accs[Math.floor(accs.length / 2)]; // median accuracy of the readings used (honest, not the averaged best case)
-    g.fix = { lat: lat / w, lon: lon / w, acc: acc, secs: (Date.now() - t0) / 1000, n: best.length, weak: acc > GPS_GOOD_M };
-    g.state = 'ok'; g.reads = (g.reads || 0) + 1;
-    if (then) then(g.fix);
-    render();
+    cb.done({ lat: lat / w, lon: lon / w, acc: acc, secs: (Date.now() - t0) / 1000, n: best.length, weak: acc > GPS_GOOD_M });
   };
   id = navigator.geolocation.watchPosition((pos) => {
     if (done) return;
     samples.push({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy });
-    g.live = { acc: pos.coords.accuracy, n: samples.length };
     const good = samples.slice(1).filter((x) => x.acc <= GPS_GOOD_M).length;
     if (Date.now() - t0 >= GPS_MIN_MS && good >= GPS_WANT) finish();
-    else if (ui.screen === 'gps') render();
+    else if (cb.live) cb.live(pos.coords.accuracy, samples.length);
   }, (err) => {
     if (done) return;
     // Only "blocked" ends it now; a passing no-fix or timeout while GPS settles just keeps listening (the 20 s guard decides).
-    if (err.code !== 1) { g.lastErr = err.code; return; }
+    if (err.code !== 1) { lastErr = err.code; return; }
     stop();
-    g.state = 'err';
-    g.msg = err.code === 1 ? 'Blocked. The phone did not let this page use location.'
-      : err.code === 2 ? 'No location fix. Try outside with open sky.'
-      : err.code === 3 ? 'No location fix in 20 seconds. Try outside with open sky.'
-      : 'Error: ' + (err.message || 'unknown');
-    g.code = err.code;
-    render();
+    cb.fail(1, 'Blocked. The phone did not let this page use location.');
   }, { enableHighAccuracy: true, timeout: GPS_MAX_MS, maximumAge: 0 });
   guard = setTimeout(finish, GPS_MAX_MS);
+}
+function gpsRead(then) {
+  const g = ui.gps;
+  g.state = 'wait'; g.msg = ''; g.live = null; render();
+  getFix({
+    live: (acc, n) => { g.live = { acc: acc, n: n }; if (ui.screen === 'gps') render(); },
+    done: (f) => { g.fix = f; g.state = 'ok'; g.reads = (g.reads || 0) + 1; if (then) then(f); render(); },
+    fail: (code, msg) => { g.state = 'err'; g.code = code; g.msg = msg; render(); },
+  });
+}
+
+/* ---------- Shot distance by GPS: Mark my spot at the tee, At my ball when you get there ---------- */
+// On by default only where location can work (its own page, not inside the Claude app's frame).
+const gpsOn = () => (typeof S().gps === 'boolean' ? S().gps : window.self === window.top && !!navigator.geolocation);
+function distText(m) { return S().units === 'm' ? Math.round(m) + ' m' : Math.round(ydOf(m)) + ' yd'; } // 1 yd = 0.9144 m exactly
+const markNow = (r) => (r && r.mark && r.mark.hole === r.hole ? r.mark : null);
+function lastShotSince(r, mark) {
+  if (!mark) return null;
+  let best = null;
+  for (const x of r.shots.concat(r.oops || [])) if (x.t > mark.t && x.hole === mark.hole && (!best || x.t > best.t)) best = x;
+  return best;
+}
+function gpsNote(text) {
+  ui.gpsNote = text;
+  clearTimeout(ui.gpsNoteTimer);
+  ui.gpsNoteTimer = setTimeout(() => { ui.gpsNote = ''; if (ui.screen === 'home') render(); }, 6000);
+}
+function gpsHomeFix(onFix) {
+  ui.gpsBusy = true; ui.gpsLive = null; ui.gpsNote = ''; render();
+  getFix({
+    live: (acc) => { ui.gpsLive = acc; if (ui.screen === 'home') render(); },
+    done: (f) => {
+      ui.gpsBusy = false;
+      if (f.weak) gpsNote('Weak GPS (about ' + distText(f.acc) + ' off). Not saved. Try again in the open.');
+      else onFix(f);
+      save(); render();
+    },
+    fail: (code, msg) => { ui.gpsBusy = false; gpsNote(msg); render(); },
+  });
+}
+function gpsStrip(r) {
+  if (!gpsOn()) return '';
+  const btn = (a, label, cls) => '<button type="button" class="gpsbar' + (cls ? ' ' + cls : '') + '"' + (a ? ' data-a="' + a + '"' : ' disabled') + '>' + label + '</button>';
+  if (ui.gpsBusy) return btn('', '📍 Getting a good fix… ' + (ui.gpsLive ? 'about ' + distText(ui.gpsLive) : 'hold still'), 'busy');
+  if (ui.gpsNote) return btn('gpsmarkshot', '📍 ' + esc(ui.gpsNote), 'note');
+  const mark = markNow(r), last = lastShotSince(r, mark);
+  if (mark && last && !clubById(last.club).putter) return btn('gpsball', '📍 At my ball: measure', 'go');
+  if (mark && !last) return btn('gpsmarkshot', '📍 Marked. Hit, then log your shot', 'set');
+  return btn('gpsmarkshot', '📍 Mark my spot');
 }
 function vGps() {
   const g = ui.gps;
@@ -1385,6 +1434,18 @@ document.addEventListener('click', (e) => {
     case 'stats': go('stats'); break;
     case 'gps': ui.gps = ui.gps || { state: 'idle' }; gpsCheckPolicy(); go('gps'); break;
     case 'gpsread': gpsRead(); break;
+    case 'gpstoggle': S().gps = !gpsOn(); save(); render(); break;
+    case 'gpsmarkshot': if (!ui.gpsBusy) gpsHomeFix((f) => { r.mark = { lat: f.lat, lon: f.lon, acc: f.acc, t: Date.now(), hole: r.hole }; gpsNote('Marked. Hit away!'); }); break;
+    case 'gpsball': {
+      const mark = markNow(r), shot = lastShotSince(r, mark);
+      if (!ui.gpsBusy && mark && shot) gpsHomeFix((f) => {
+        const m = metresBetween(mark, f);
+        shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(mark.acc + f.acc) };
+        r.mark = { lat: f.lat, lon: f.lon, acc: f.acc, t: Date.now(), hole: r.hole }; // your ball is where the next shot starts
+        gpsNote(distText(m) + ' · ' + clubById(shot.club).name + '. Next shot marked.');
+      });
+      break;
+    }
     case 'gpsmark': gpsRead((f) => { ui.gps.mark = f; delete ui.gps.dist; }); break;
     case 'gpsdist': if (ui.gps.mark) gpsRead((f) => { ui.gps.dist = metresBetween(ui.gps.mark, f); }); break;
     case 'startscreen': go('start'); break;
