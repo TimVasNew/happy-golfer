@@ -1314,6 +1314,16 @@ function greenFor(r, h) {
   return l ? { lat: l.lat, lon: l.lon, src: 'learned' } : null;
 }
 const entries = (r) => r.shots.concat(r.oops || []);
+/* GPS fills in the range button: once a good shot is measured, its saved range becomes the one the measured distance falls in.
+   The range tapped at the swing is kept as riTap. Ranges are in yards (1 yd = 0.9144 m exactly); putts and Oops have no range. */
+function gpsRange(x, m) {
+  if (!('ri' in x) || x.hio) return;
+  const c = clubById(x.club);
+  if (c.putter) return;
+  const yd = m / 0.9144, a = c.yd[0], st = c.yd[1];
+  if (x.riTap === undefined) x.riTap = x.ri;
+  x.ri = yd < a ? 0 : Math.min(5, 1 + Math.floor((yd - a) / st));
+}
 function lastOnHole(r, h, before) {
   let best = null;
   for (const x of entries(r)) if (x.hole === h && (before === undefined || x.t < before) && (!best || x.t > best.t)) best = x;
@@ -1330,6 +1340,7 @@ function gpsTagShot(x) {
     // Only if logged within 10 minutes of the last shot (logging later, from the cart, would measure the wrong spot).
     if (prev && prev.from && !prev.gps && !clubById(prev.club).putter && x.t - prev.t < 600000) {
       prev.gps = { m: Math.round(metresBetween(prev.from, x.from) * 10) / 10, acc: Math.round(prev.from.acc + x.from.acc), auto: true };
+      gpsRange(prev, prev.gps.m);
     }
     // Learn the green on holes the map doesn't have: average every round's first-putt position.
     // Putts start all over the green, so after a few rounds the average sits near the middle.
@@ -1503,6 +1514,7 @@ document.addEventListener('click', (e) => {
         if (shot) {
           const m = metresBetween(shot.from, f);
           shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(shot.from.acc + f.acc) };
+          gpsRange(shot, shot.gps.m);
           parts.push(clubById(shot.club).name + ' ' + distText(m));
         }
         if (green) parts.push(distText(metresBetween(f, green)) + ' to the green');
