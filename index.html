@@ -154,6 +154,13 @@ h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .cele.red .keep { background: var(--red-gold); color: #5A0B0D; }
 .cele .small { display: flex; gap: 10px; }
 .cele .small button { flex: 1 1 0; height: 46px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.55); background: transparent; color: #FFFFFF; font-weight: 600; }
+.cele .scard { width: 100%; color: var(--text); text-align: left; }
+.cele.tight { gap: 8px; padding-top: 14px; }
+.cele.tight .badge { width: 64px; margin-top: 0; box-shadow: none; }
+.cele.tighter .badge { display: none; }
+.cele.tighter h1 { font-size: 28px; }
+.cele.tighter .moment { font-size: 16px; }
+.cele.tighter .keep { height: 52px; }
 .cele .note { font-size: 12px; color: rgba(255,255,255,0.8); }
 .confetti { position: absolute; top: -12px; width: 10px; height: 6px; border-radius: 2px; animation: fall 2.6s ease-in forwards; pointer-events: none; }
 @keyframes fall { to { transform: translateY(105vh) rotate(540deg); } }
@@ -810,7 +817,7 @@ function logShot(ri, hio) {
   ui.cele = { title: title, kind: kind, text: text, chips: chips, red: !!hio, undoable: 'shot', ask: ask, hole: s.hole, moved: s.advanced ? r.hole : 0 };
   if (hio) play('fanfare', 1); else play('chime', 1);
   const spoken = hio ? 'Hole in one! ' + text : (s.beat > 0 ? text : title.charAt(0) + title.slice(1).toLowerCase() + ' ' + text);
-  celebrate(spoken, !hio && !ask);
+  celebrate(spoken, !hio && !ask && !cardOnCele());
 }
 function cheer() {
   const r = data.cur;
@@ -845,7 +852,7 @@ function logOops(miss) {
   ui.cele = { title: title + '!', kind: 'ON YOUR RANGE LIST', text: text, chips: [club.name, miss], red: false, calm: true, undoable: 'oops', ask: ask, hole: o.hole, moved: o.advanced ? r.hole : 0 };
   ui.oopsMode = false; save();
   play('soft', 1);
-  celebrate(capFirst(title.toLowerCase()) + '. ' + text, !ask);
+  celebrate(capFirst(title.toLowerCase()) + '. ' + text, !ask && !cardOnCele());
 }
 // Putter tags that mean the ball went in.
 const HOLED_TAGS = ['Holed it!', 'Long one dropped', 'One-putt', 'Clutch short one'];
@@ -920,24 +927,27 @@ function teePicker(st) {
     tees.map((t, i) => '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(t.name) + ' · ' + yardText(total(t)) + '</option>').join('') + '</select></div>';
 }
 /* The scorecard on screen 1: one box per hole (par, strokes, over/under) plus the game total. */
-function scoreCard(r) {
+// Scorecard on the celebration page after each shot (default), or on screen 1 when the setting is on.
+const cardOnCele = () => !!(data.cur && data.cur.score && !S().cardFirst);
+function scoreCard(r, h0) {
+  const H = h0 || r.hole, onHome = !h0;
   const vp = vsPar(r);
   const dTxt = (d) => (d === null ? '' : d === 0 ? 'E' : (d > 0 ? '+' : '−') + Math.abs(d));
   const dCls = (d) => (d === null ? '' : d < 0 ? ' under' : d > 0 ? ' over' : '');
   const box = (h) => {
     const p = parOf(r, h), sc = r.scores[h] || 0, d = sc && p ? sc - p : null;
-    return '<div class="hb' + (h === r.hole ? ' cur' : '') + '"><span class="n">' + h + '</span><span class="p">' + (p || '–') + '</span><span class="s">' + (sc || '') + '</span><span class="d' + dCls(d) + '">' + dTxt(d) + '</span></div>';
+    return '<div class="hb' + (h === H ? ' cur' : '') + '"><span class="n">' + h + '</span><span class="p">' + (p || '–') + '</span><span class="s">' + (sc || '') + '</span><span class="d' + dCls(d) + '">' + dTxt(d) + '</span></div>';
   };
   const tot = '<div class="hb tot" style="grid-column:10;grid-row:1 / span ' + (r.holes > 9 ? 2 : 1) + '"><span class="n">TOT</span><span class="p">' + (r.pars ? sumPars(r.pars) : '–') + '</span><span class="s">' + (vp.n ? vp.strokes : '') + '</span><span class="d' + dCls(vp.diff) + '">' + dTxt(vp.diff) + '</span></div>';
   let boxes = '';
   for (let h = 1; h <= r.holes; h++) boxes += box(h);
-  const strokes = r.scores[r.hole] || 0;
+  const strokes = r.scores[H] || 0;
   return '<div class="scard">' +
-    '<div class="schead"><span class="sctitle"><b>Hole ' + r.hole + '</b>' + esc(holeLine(r, r.hole)) + '</span>' +
-    '<span style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><button type="button" class="step" data-a="stroke" data-i="-1" aria-label="One less stroke">−</button><span class="strokes">' + strokes + '</span>' +
-    '<button type="button" class="step" data-a="stroke" data-i="1" aria-label="One more stroke">+</button></span></div>' +
+    '<div class="schead"><span class="sctitle"><b>Hole ' + H + '</b>' + esc(holeLine(r, H)) + '</span>' +
+    '<span style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><button type="button" class="step" data-a="stroke" data-i="-1" data-h="' + H + '" aria-label="One less stroke">−</button><span class="strokes">' + strokes + '</span>' +
+    '<button type="button" class="step" data-a="stroke" data-i="1" data-h="' + H + '" aria-label="One more stroke">+</button></span></div>' +
     '<div class="scgrid">' + boxes + tot + '</div>' +
-    '<div class="sclabel"><button type="button" class="textbtn" data-a="scorehide" style="height:24px;padding:0 4px 0 0;font-size:12px">Hide</button><span>Par · Strokes · +/−</span><span>' + (vp.n ? 'Total ' + vp.strokes + (vp.diff !== null ? ' · ' + vsText(vp.diff) : '') : 'No strokes yet') + '</span></div></div>';
+    '<div class="sclabel">' + (onHome ? '<button type="button" class="textbtn" data-a="scorehide" style="height:24px;padding:0 4px 0 0;font-size:12px">Hide</button>' : '') + '<span>Par · Strokes · +/−</span><span>' + (vp.n ? 'Total ' + vp.strokes + (vp.diff !== null ? ' · ' + vsText(vp.diff) : '') : 'No strokes yet') + '</span></div></div>';
 }
 function vHome() {
   const r = data.cur;
@@ -947,7 +957,7 @@ function vHome() {
   const strokes = r.scores[r.hole];
   let score = '';
   const vp = vsPar(r);
-  if (r.score) {
+  if (r.score && S().cardFirst) {
     score = ui.scoreHidden
       ? '<div style="display:flex;justify-content:center;flex:0 0 auto"><button type="button" class="textbtn" data-a="scorehide">Show score</button></div>'
       : scoreCard(r);
@@ -1046,6 +1056,7 @@ function vPartners() {
 }
 function vCele() {
   const c = ui.cele;
+  const card = c.undoable !== 'cheer' && cardOnCele();
   let conf = '';
   if (S().confetti && !c.calm) {
     const cols = c.red ? ['#F2C14E', '#FFFFFF'] : ['#E8B33C', '#FFFFFF', '#7FD1A0', '#F28C5B'];
@@ -1057,13 +1068,16 @@ function vCele() {
     '<span class="kind">' + esc(c.kind) + '</span>' +
     '<div class="moment">' + esc(c.text) + '</div>' +
     '<div class="chips">' + c.chips.map((x) => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    (card ? scoreCard(data.cur, c.moved || c.hole) : '') +
     '<div class="actions">' + (c.ask === 'putt'
       ? '<div class="label" style="justify-content:center;color:inherit;font-size:18px">Did it go in?</div><button type="button" class="keep" data-a="holed">In the hole' + (data.cur && c.hole < data.cur.holes ? ': next hole' : '!') + '</button>' +
         '<div class="small"><button type="button" data-a="home">Not yet</button><button type="button" data-a="undo">Undo</button></div>'
       : c.ask === 'in'
         ? '<button type="button" class="keep" data-a="holed">' + (data.cur && c.hole < data.cur.holes ? 'Next hole' : 'Keep playing') + '</button><div class="small"><button type="button" data-a="undo">Undo</button></div>'
-        : '<button type="button" class="keep" data-a="home">Keep playing</button><div class="small"><button type="button" data-a="undo">Undo</button></div>') +
-    '<span class="note">' + (c.moved ? 'Holed out. On to hole ' + c.moved + '. ' : '') + (c.red || c.ask ? 'Stays here until you tap.' : (S().auto ? 'Goes back on its own.' : '')) + (c.ask ? ' Score for this hole: ' + ((data.cur && data.cur.scores[c.hole]) || 0) + '.' : '') + '</span></div></div>';
+        : card && !c.moved && data.cur.hole < data.cur.holes
+          ? '<button type="button" class="keep" data-a="home">Keep playing</button><div class="small"><button type="button" data-a="holed">Next hole →</button><button type="button" data-a="undo">Undo</button></div>'
+          : '<button type="button" class="keep" data-a="home">Keep playing</button><div class="small"><button type="button" data-a="undo">Undo</button></div>') +
+    '<span class="note">' + (c.moved ? 'Holed out. On to hole ' + c.moved + '. ' : '') + (c.red || c.ask || card ? 'Stays here until you tap.' : (S().auto ? 'Goes back on its own.' : '')) + (c.ask && !card ? ' Score for this hole: ' + ((data.cur && data.cur.scores[c.hole]) || 0) + '.' : '') + '</span></div></div>';
 }
 function roundSummary(r) {
   const shots = r.shots;
@@ -1211,7 +1225,8 @@ function vSettings() {
   } else if (ui.tab === 'sound') {
     const tg = (k, label, sub) => '<div class="toggle"><span><b>' + label + '</b><br><span class="muted" style="font-size:13px">' + sub + '</span></span><button type="button" class="switch ' + (s[k] ? 'on' : '') + '" data-a="toggle" data-i="' + k + '" aria-pressed="' + !!s[k] + '" aria-label="' + label + '"></button></div>';
     body = '<div class="card" style="padding-block:2px">' + tg('sound', 'Sound', 'Dings, chimes and the spoken message') + tg('voice', 'Read the message out loud', 'Uses your phone\'s built-in voice') +
-      tg('confetti', 'Confetti', 'On the celebration screen') + tg('auto', 'Go back on its own', 'After the celebration (not for a hole in one)') + '</div>';
+      tg('confetti', 'Confetti', 'On the celebration screen') + tg('auto', 'Go back on its own', 'After the celebration (not for a hole in one, or when the scorecard is on it)') +
+      tg('cardFirst', 'Scorecard on screen 1', 'Off: the scorecard shows on the page after each shot, which waits for Keep playing or Next hole') + '</div>';
   } else if (ui.tab === 'bag') {
     body = '<p class="muted" style="margin:0">Tap the clubs you carry. They show on the club screen.</p><div class="bag">' +
       CLUBS.map((c) => '<button type="button" class="' + (s.bag.includes(c.id) ? 'on' : '') + '" data-a="bag" data-i="' + c.id + '" aria-pressed="' + s.bag.includes(c.id) + '">' + c.short + '</button>').join('') + '</div>';
@@ -1449,6 +1464,12 @@ function overflows(app) {
 function fitScreen() {
   const app = document.getElementById('app');
   app.classList.remove('tight', 'tighter');
+  const ce = app.querySelector('.cele');
+  if (ce) {
+    const over = () => ce.scrollHeight > ce.clientHeight + 1;
+    if (over()) { ce.classList.add('tight'); if (over()) ce.classList.add('tighter'); }
+    return;
+  }
   if (app.classList.contains('scroll')) return;
   if (!overflows(app)) return;
   app.classList.add('tight');
@@ -1491,7 +1512,7 @@ document.addEventListener('click', (e) => {
     case 'holed': holedOut(); break;
     case 'oopstoggle': S().oops = !oopsOn(); save(); ui.sheet = false; render(); break;
     case 'sound': if (!S().sound) { S().sound = true; play('ding', 1, true); } else { S().sound = false; hush(); } save(); render(); break;
-    case 'stroke': { const n = Math.max(0, (r.scores[r.hole] || 0) + +i); if (n) r.scores[r.hole] = n; else delete r.scores[r.hole]; save(); render(); break; }
+    case 'stroke': { const h = +el.dataset.h || r.hole; const n = Math.max(0, (r.scores[h] || 0) + +i); if (n) r.scores[h] = n; else delete r.scores[h]; save(); render(); break; }
     case 'scorehide': ui.scoreHidden = !ui.scoreHidden; render(); break;
     case 'next': r.hole = Math.min(r.holes, r.hole + 1); save(); render(); break;
     case 'prevhole': r.hole = Math.max(1, r.hole - 1); save(); ui.sheet = false; render(); break;
