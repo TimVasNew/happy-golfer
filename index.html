@@ -1223,7 +1223,7 @@ function vSettings() {
       '<div class="card toggle"><span><b>GPS shot distance</b><br><span class="muted" style="font-size:13px">Every shot you log records where you hit from. At your ball, tap 📍 to see how far it went and the yards to the middle of the green. Straight-line distance; putts aren\'t measured. Doesn\'t work inside the Claude app.</span></span>' +
       '<button type="button" class="switch ' + (gpsOn() ? 'on' : '') + '" data-a="gpstoggle" aria-pressed="' + gpsOn() + '" aria-label="GPS shot distance"></button></div>' +
       '<button type="button" class="secondary" data-a="gps">Test GPS</button>' +
-      '<p class="muted" style="margin:0;font-size:13px">Greens for Okanagan Bear and Quail, Tower Ranch, Harvest, Two Eagles, Shannon Lake and Kelowna G&amp;CC: map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Other courses learn each green from your first putt there.</p>' +
+      '<p class="muted" style="margin:0;font-size:13px">Greens for Okanagan Bear and Quail, Tower Ranch, Harvest, Two Eagles, Shannon Lake and Kelowna G&amp;CC: map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Other courses learn each green from your first putt there: each round\'s first putt is averaged in, so it gets closer to the middle every time you play.</p>' +
       '<p class="muted" style="margin:0;font-size:13px">Starting distance ranges are typical for an average golfer. Your rounds are saved on this phone only.</p>' +
       (data.rounds.length || data.cur ? '<button type="button" class="secondary" data-a="wipe" style="border-color:var(--rose);color:var(--rose-ink)">' + (ui.wipeAsk ? 'Tap again to delete all rounds' : 'Delete all my rounds') + '</button>' : '');
   }
@@ -1331,13 +1331,18 @@ function gpsTagShot(x) {
     if (prev && prev.from && !prev.gps && !clubById(prev.club).putter && x.t - prev.t < 600000) {
       prev.gps = { m: Math.round(metresBetween(prev.from, x.from) * 10) / 10, acc: Math.round(prev.from.acc + x.from.acc), auto: true };
     }
-    // Learn the green from the first putt on a hole the map doesn't have.
+    // Learn the green on holes the map doesn't have: average every round's first-putt position.
+    // Putts start all over the green, so after a few rounds the average sits near the middle.
     const firstPutt = clubById(x.club).putter && !entries(r).some((y) => y !== x && y.hole === x.hole && clubById(y.club).putter && y.t < x.t);
-    if (firstPutt && !greenFor(r, x.hole)) {
+    const g0 = greenFor(r, x.hole);
+    if (firstPutt && (!g0 || g0.src === 'learned')) {
       const c = courseHole(r, x.hole);
       data.greens = data.greens || {};
       data.greens[c.key] = data.greens[c.key] || {};
-      data.greens[c.key][c.h] = { lat: x.from.lat, lon: x.from.lon };
+      const old = data.greens[c.key][c.h], n = old ? old.n || 1 : 0;
+      data.greens[c.key][c.h] = old
+        ? { lat: Math.round(((old.lat * n + x.from.lat) / (n + 1)) * 1e6) / 1e6, lon: Math.round(((old.lon * n + x.from.lon) / (n + 1)) * 1e6) / 1e6, n: n + 1 }
+        : { lat: x.from.lat, lon: x.from.lon, n: 1 };
     }
     save();
     if (ui.screen === 'home') render();
