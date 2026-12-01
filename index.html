@@ -71,6 +71,12 @@ h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
   border-radius: 14px; padding: 4px 12px; min-width: 64px; }
 .count b { font-family: var(--font-display); font-size: 22px; color: var(--mid); line-height: 1.1; }
 .count span { font-size: 11px; font-weight: 600; color: var(--muted); }
+button.count { height: auto; font: inherit; color: inherit; cursor: pointer; }
+.glhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.glhead .pill { height: 34px; font-size: 13px; box-shadow: none; }
+.glhead .n { font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--muted); }
+.glline { display: flex; gap: 8px; align-items: baseline; }
+.glline .h { flex: 0 0 auto; font-weight: 700; min-width: 54px; }
 .iconbtn { height: 44px; min-width: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-strong);
   background: var(--surface); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .iconbtn.on { background: var(--green); color: var(--on-green); border-color: var(--green); }
@@ -981,7 +987,7 @@ function vHome() {
     '<div class="bar"><div style="min-width:0"><div class="eyebrow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.course) + '</div><div class="hole">Hole ' + r.hole + (holeLine(r, r.hole) ? '<span class="holesub">' + esc(holeLine(r, r.hole).replace(/^ · /, '')) + '</span>' : '') + '</div></div>' +
     '<div style="display:flex;gap:8px;align-items:center">' +
     '<button type="button" class="iconbtn ' + (sOn ? 'on' : '') + '" data-a="sound" aria-pressed="' + sOn + '">' + ICON.sound + (sOn ? (ui.soundBlocked ? 'Blocked' : 'On') : 'Off') + '</button>' +
-    '<div class="count"><b>' + r.shots.length + '</b><span>good shots</span></div>' +
+    '<button type="button" class="count" data-a="goodlist" aria-label="See your good shots this round"><b>' + r.shots.length + '</b><span>good shots</span></button>' +
     '<button type="button" class="iconbtn" data-a="menu" aria-label="Menu">' + ICON.menu + '</button></div></div>' +
     yardBar(r) +
     '<h1 class="title">How good was that?</h1>' +
@@ -993,6 +999,34 @@ function vHome() {
     '<div class="foot"><button type="button" class="secondary" data-a="prevhole"' + (r.hole <= 1 ? ' disabled style="opacity:0.4"' : '') + '>← Previous hole</button>' +
     '<button type="button" class="' + (last ? 'primary' : 'secondary') + '" data-a="' + (last ? 'finish' : 'next') + '">' + (last ? 'Finish round' : 'Next hole →') + '</button></div>' +
     (ui.sheet ? vSheet() : '');
+}
+/* Tap the good-shot count on screen 1: this round's good shots, grouped by how good they were. */
+function vGoodList() {
+  const r = data.cur;
+  const labels = BUTTON_SETS[S().set][1];
+  const pillSt = ['background:var(--gold);color:var(--on-gold);border-color:var(--gold-shadow)', 'background:var(--green);color:var(--on-green)', 'background:var(--mid);color:var(--on-green)',
+    'background:var(--surface);color:var(--sel-ink);border-color:var(--mid)', 'background:var(--surface);color:var(--muted);border-color:var(--line-strong)'];
+  const groups = [{ label: 'HOLE IN ONE', st: 'background:var(--rose, #c0392b);color:#fff;border-color:var(--gold)', f: (s) => s.hio }];
+  labels.forEach((l, i) => groups.push({ label: l, st: pillSt[i], f: (s) => !s.hio && !(s.beat > 0) && s.lv === i }));
+  groups.push({ label: 'BEAT MY PARTNERS', st: 'background:var(--blue);color:var(--on-blue)', f: (s) => !s.hio && s.beat > 0 });
+  const line = (s) => {
+    const c = clubById(s.club);
+    const bits = [esc(c.name)];
+    if (s.beat > 0 && !s.hio) bits.push('beat ' + s.beat + ' of ' + r.group);
+    if (s.ri >= 0) bits.push(rangeLabels(c)[s.ri]);
+    if (s.gps) bits.push('<b>' + distText(s.gps.m) + ' GPS</b>');
+    if (s.tags && s.tags.length) bits.push(esc(s.tags.join(', ')));
+    return '<div class="glline"><span class="h">Hole ' + s.hole + '</span><span>' + bits.join(' · ') + '</span></div>';
+  };
+  const shots = r.shots.slice().sort((a, b) => a.t - b.t);
+  const body = groups.map((g) => {
+    const list = shots.filter(g.f);
+    if (!list.length) return '';
+    return '<div class="holebox"><div class="glhead"><span class="pill" style="' + g.st + '">' + esc(g.label) + '</span><span class="n">' + list.length + '</span></div>' + list.map(line).join('') + '</div>';
+  }).join('');
+  return '<div class="bar"><button type="button" class="back" data-a="home">' + ICON.back + 'Hole ' + r.hole + '</button></div>' +
+    '<div><div class="eyebrow">' + esc(r.course) + ' · this round</div><h1 class="title" style="text-align:left">' + r.shots.length + ' good shot' + (r.shots.length === 1 ? '' : 's') + '</h1></div>' +
+    (body || '<div class="muted">No good shots yet this round. Your first one shows up here.</div>');
 }
 function vSheet() {
   return '<div class="sheet" data-a="closesheet"><div class="panel" role="dialog" aria-label="Menu">' +
@@ -1560,10 +1594,10 @@ function vGps() {
 
 function render() {
   const app = document.getElementById('app');
-  const v = { start: vStart, home: vHome, clubs: vClubs, club: vClub, oopsclub: vOopsClub, partners: vPartners, cele: vCele, recap: vRecap, stats: vStats, round: vRound, settings: vSettings, gps: vGps }[ui.screen] || vStart;
+  const v = { start: vStart, home: vHome, clubs: vClubs, club: vClub, oopsclub: vOopsClub, partners: vPartners, cele: vCele, recap: vRecap, stats: vStats, round: vRound, goodlist: vGoodList, settings: vSettings, gps: vGps }[ui.screen] || vStart;
   if (!['start', 'settings', 'stats', 'round', 'recap', 'cele', 'gps'].includes(ui.screen) && !data.cur) ui.screen = 'start';
   // Main screens never scroll; the behind-the-scenes screens may.
-  const scrolls = ['stats', 'round', 'settings', 'recap', 'gps'].includes(ui.screen);
+  const scrolls = ['stats', 'round', 'settings', 'recap', 'gps', 'goodlist'].includes(ui.screen);
   const toTop = ui.lastScreen !== ui.screen;
   app.classList.toggle('scroll', scrolls);
   ui.lastScreen = ui.screen;
@@ -1644,6 +1678,7 @@ document.addEventListener('click', (e) => {
     case 'closesheet': ui.sheet = false; render(); break;
     case 'settings': ui.wipeAsk = false; go('settings'); break;
     case 'stats': go('stats'); break;
+    case 'goodlist': go('goodlist'); break;
     case 'gps': ui.gps = ui.gps || { state: 'idle' }; gpsCheckPolicy(); go('gps'); break;
     case 'gpsread': gpsRead(); break;
     case 'gpstoggle': S().gps = !gpsOn(); save(); render(); break;
