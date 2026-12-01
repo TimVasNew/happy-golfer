@@ -200,6 +200,15 @@ h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 
 /* Short screens (e.g. inside the Claude app, or with the scorecard on): tighten so nothing overlaps */
 /* GPS shot distance strip on screen 1 */
+.ydbar { flex: 0 0 auto; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; border: 0;
+  border-radius: 16px; background: #14532D; color: #FFFFFF; text-align: left; min-height: 58px; }
+.ydbar .yl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ydbar .yk { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; opacity: 0.8; white-space: nowrap; }
+.ydbar .ys { font-size: 13px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ydbar .yn { font-family: var(--font-display); font-size: 36px; font-weight: 800; line-height: 1; white-space: nowrap; flex: 0 0 auto; }
+.ydbar .yn small { font-size: 17px; }
+#app.tight .ydbar { padding: 5px 14px; min-height: 50px; }
+#app.tight .ydbar .yn { font-size: 30px; }
 .gpsbar { flex: 0 0 auto; height: 40px; border-radius: 14px; border: 2px dashed var(--line-strong); background: var(--surface); color: var(--text);
   font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 12px; }
 .gpsbar.set { border-style: solid; border-color: var(--mid); color: var(--sel-ink); }
@@ -969,7 +978,7 @@ function vHome() {
     '<button type="button" class="iconbtn ' + (sOn ? 'on' : '') + '" data-a="sound" aria-pressed="' + sOn + '">' + ICON.sound + (sOn ? (ui.soundBlocked ? 'Blocked' : 'On') : 'Off') + '</button>' +
     '<div class="count"><b>' + r.shots.length + '</b><span>good shots</span></div>' +
     '<button type="button" class="iconbtn" data-a="menu" aria-label="Menu">' + ICON.menu + '</button></div></div>' +
-    gpsStrip(r) +
+    yardBar(r) +
     '<h1 class="title">How good was that?</h1>' +
     '<div class="levels grow">' + levels + '</div>' +
     '<div class="row2">' + (r.group > 0 ? '<button type="button" class="beat" data-a="partners">' + ICON.trophy + 'Beat My Partners</button>' : '') +
@@ -1235,7 +1244,7 @@ function vSettings() {
       '<button type="button" class="switch ' + (oopsOn() ? 'on' : '') + '" data-a="oopstoggle" aria-pressed="' + oopsOn() + '" aria-label="Track everything"></button></div>' +
       '<div class="field"><span class="lbl">Distances</span><div class="seg">' +
       [['yd', 'Yards and feet'], ['m', 'Metres']].map((u) => '<button type="button" class="' + (s.units === u[0] ? 'on' : '') + '" data-a="units" data-i="' + u[0] + '">' + u[1] + '</button>').join('') + '</div></div>' +
-      '<div class="card toggle"><span><b>GPS shot distance</b><br><span class="muted" style="font-size:13px">Every shot you log records where you hit from. At your ball, tap 📍 to see how far it went and the yards to the middle of the green. Straight-line distance; putts aren\'t measured. Doesn\'t work inside the Claude app.</span></span>' +
+      '<div class="card toggle"><span><b>GPS shot distance</b><br><span class="muted" style="font-size:13px">The green bar on the main screen shows the yards to the middle of the green, updating as you walk (GPS is only on while that screen is open). Every shot you log records where you hit from, so the bar also shows how far your last shot went; tap the bar for a careful reading. Straight-line distance; putts aren\'t measured. Doesn\'t work inside the Claude app.</span></span>' +
       '<button type="button" class="switch ' + (gpsOn() ? 'on' : '') + '" data-a="gpstoggle" aria-pressed="' + gpsOn() + '" aria-label="GPS shot distance"></button></div>' +
       '<button type="button" class="secondary" data-a="gps">Test GPS</button>' +
       '<p class="muted" style="margin:0;font-size:13px">Greens for Okanagan Bear and Quail, Tower Ranch, Harvest, Two Eagles, Shannon Lake and Kelowna G&amp;CC: map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Other courses learn each green from your first putt there: each round\'s first putt is averaged in, so it gets closer to the middle every time you play.</p>' +
@@ -1375,6 +1384,8 @@ function gpsTagShot(x) {
   };
   const bf = ui.ballFix;
   if (bf && bf.hole === x.hole && Date.now() - bf.t < 180000) { ui.ballFix = null; apply(bf.fix); return; } // just measured at the ball: reuse it
+  // The live bar's reading from the last minute (you don't move while you pick the club and range): use it straight away.
+  if (live.fix && !live.fix.weak && Date.now() - live.fix.t < 60000) { apply(live.fix); return; }
   getFix({ done: (f) => { if (!f.weak) apply(f); }, fail: () => {} });
 }
 function gpsNote(text) {
@@ -1382,10 +1393,35 @@ function gpsNote(text) {
   clearTimeout(ui.gpsNoteTimer);
   ui.gpsNoteTimer = setTimeout(() => { ui.gpsNote = ''; if (ui.screen === 'home') render(); }, 6000);
 }
+function liveCareful(cb) {
+  const t0 = Date.now(), samples = [];
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true; live.listeners.delete(take); clearTimeout(guard);
+    if (!samples.length) { cb.fail(3, 'No location fix in 20 seconds. Try outside with open sky.'); return; }
+    const best = samples.slice().sort((a, b) => a.acc - b.acc).slice(0, GPS_WANT);
+    let w = 0, lat = 0, lon = 0;
+    for (const x of best) { const k = 1 / (x.acc * x.acc); w += k; lat += x.lat * k; lon += x.lon * k; }
+    const accs = best.map((x) => x.acc).sort((a, b) => a - b);
+    const acc = accs[Math.floor(accs.length / 2)];
+    cb.done({ lat: lat / w, lon: lon / w, acc: acc, secs: (Date.now() - t0) / 1000, n: best.length, weak: acc > GPS_GOOD_M });
+    liveSync();
+  };
+  const take = (x, errCode) => {
+    if (done) return;
+    if (!x) { if (errCode === 1) { done = true; live.listeners.delete(take); clearTimeout(guard); cb.fail(1, 'Blocked. The phone did not let this page use location.'); } return; }
+    samples.push(x);
+    if (Date.now() - t0 >= GPS_MIN_MS && samples.filter((y) => y.acc <= GPS_GOOD_M).length >= GPS_WANT) finish();
+    else if (cb.live) cb.live(x.acc);
+  };
+  live.listeners.add(take);
+  const guard = setTimeout(finish, GPS_MAX_MS);
+}
 function gpsHomeFix(onFix) {
   ui.gpsBusy = true; ui.gpsLive = null; ui.gpsNote = ''; render();
-  getFix({
-    live: (acc) => { ui.gpsLive = acc; if (ui.screen === 'home') render(); },
+  (live.id !== null ? liveCareful : getFix)({
+    live: (acc) => { ui.gpsLive = acc; },
     done: (f) => {
       ui.gpsBusy = false;
       if (f.weak) gpsNote('Weak GPS (about ' + distText(f.acc) + ' off). Not saved. Try again in the open.');
@@ -1395,17 +1431,78 @@ function gpsHomeFix(onFix) {
     fail: (code, msg) => { ui.gpsBusy = false; gpsNote(msg); render(); },
   });
 }
-function gpsStrip(r) {
-  if (!gpsOn()) return '';
-  const btn = (a, label, cls) => '<button type="button" class="gpsbar' + (cls ? ' ' + cls : '') + '"' + (a ? ' data-a="' + a + '"' : ' disabled') + '>' + label + '</button>';
-  if (ui.gpsBusy) return btn('', '📍 Getting a good fix… ' + (ui.gpsLive ? 'about ' + distText(ui.gpsLive) : 'hold still'), 'busy');
-  if (ui.gpsNote) return btn('gpsball', '📍 ' + esc(ui.gpsNote), 'note');
+/* Live green yardage on the main screen (owner 2026-11-30). While the main screen is open (and the phone unlocked), a GPS watch
+   keeps the yards to the middle of the green up to date. Readings: the first is dropped (often old), then the ones from the last
+   8 seconds within 10 m accuracy are averaged, weighted by 1/accuracy². Only the bar is redrawn, so taps on the buttons aren't disturbed.
+   The watch stops on every other screen and when the phone locks or the app goes to the background. */
+const live = { id: null, samples: [], err: 0, fix: null, first: true, listeners: new Set() };
+function liveWanted() {
+  const r = data.cur;
+  if (!r || ui.screen !== 'home' || !gpsOn() || !navigator.geolocation || document.hidden) return false;
+  const last = lastOnHole(r, r.hole);
+  return !(last && clubById(last.club).putter);
+}
+function liveSync() {
+  const want = liveWanted();
+  if (want && live.id === null) {
+    live.samples = []; live.err = 0; live.first = true;
+    live.id = navigator.geolocation.watchPosition((pos) => {
+      if (live.first) { live.first = false; return; }
+      const c = pos.coords, now = Date.now();
+      live.samples.push({ lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: now });
+      live.listeners.forEach((fn) => fn({ lat: c.latitude, lon: c.longitude, acc: c.accuracy }));
+      live.samples = live.samples.filter((x) => now - x.t < 8000);
+      const good = live.samples.filter((x) => x.acc <= GPS_GOOD_M);
+      const use = good.length ? good : [live.samples[live.samples.length - 1]];
+      let w = 0, lat = 0, lon = 0;
+      for (const x of use) { const k = 1 / (x.acc * x.acc); w += k; lat += x.lat * k; lon += x.lon * k; }
+      const accs = use.map((x) => x.acc).sort((a, b) => a - b);
+      live.fix = { lat: lat / w, lon: lon / w, acc: accs[Math.floor(accs.length / 2)], weak: !good.length, t: now };
+      live.err = 0;
+      livePaint();
+    }, (err) => { live.err = err.code; livePaint(); live.listeners.forEach((fn) => fn(null, err.code)); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  } else if (!want && live.id !== null && !live.listeners.size) {
+    navigator.geolocation.clearWatch(live.id);
+    live.id = null;
+  }
+}
+document.addEventListener('visibilitychange', liveSync);
+function yardParts(r) {
   const last = lastOnHole(r, r.hole), green = greenFor(r, r.hole);
+  const shot = last && last.from && !clubById(last.club).putter ? last : null;
+  const f = live.fix && Date.now() - live.fix.t < 60000 ? live.fix : null;
+  const num = (m) => (S().units === 'm' ? Math.round(m) + '<small> m</small>' : Math.round(ydOf(m)) + '<small> yd</small>'); // 1 yd = 0.9144 m exactly
+  let key, n = '', sub;
+  if (green) { key = '📍 TO THE GREEN'; if (f) n = num(metresBetween(f, green)); }
+  else if (shot) { key = '📍 YOUR ' + clubById(shot.club).name.toUpperCase(); if (f) n = num(metresBetween(shot.from, f)); }
+  else key = '📍 GREEN NOT MAPPED';
+  if (ui.gpsBusy) sub = 'Careful reading… hold still';
+  else if (ui.gpsNote) sub = ui.gpsNote;
+  else if (live.err === 1) sub = 'Location blocked. Allow it for this site.';
+  else if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length && ui.ballNote.text) sub = ui.ballNote.text;
+  else if (!green && !shot) sub = 'Learned after your first putt here';
+  else if (!f) sub = 'Finding you…';
+  else if (green && shot) sub = clubById(shot.club).name + ' · ' + distText(metresBetween(shot.from, f)) + ' from where you hit';
+  else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
+  else sub = green ? 'Live · updates as you walk' : 'from where you hit · green not mapped';
+  if (green || shot) n = n || '—';
+  return { key: key, sub: sub, n: n };
+}
+function yardBar(r) {
+  if (!gpsOn()) return '';
+  const last = lastOnHole(r, r.hole);
   if (last && clubById(last.club).putter) return ''; // on the green
-  if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length) return btn('gpsball', '📍 ' + esc(ui.ballNote.text), 'note');
-  if (last && last.from) return btn('gpsball', '📍 At my ball: how far?', 'go');
-  if (green) return btn('gpsball', '📍 Distance to the green');
-  return '';
+  const p = yardParts(r);
+  return '<button type="button" class="ydbar" id="ydbar" data-a="gpsball" aria-label="Distance. Tap for a careful reading">' +
+    '<span class="yl"><span class="yk" id="ydk">' + esc(p.key) + '</span><span class="ys" id="yds">' + esc(p.sub) + '</span></span>' +
+    '<span class="yn" id="ydn">' + p.n + '</span></button>';
+}
+function livePaint() {
+  if (ui.screen !== 'home' || !data.cur) return;
+  const p = yardParts(data.cur);
+  const k = document.getElementById('ydk'), sb = document.getElementById('yds'), n = document.getElementById('ydn');
+  if (!k) return;
+  k.textContent = p.key; sb.textContent = p.sub; n.innerHTML = p.n;
 }
 function vGps() {
   const g = ui.gps;
@@ -1449,6 +1546,7 @@ function render() {
   setTimeout(() => { if (toTop) app.scrollTop = 0; }, 0);
   const focusId = document.activeElement && document.activeElement.id;
   app.innerHTML = (ui.screen === 'start' ? vStart : v)();
+  liveSync();
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } }
   fitScreen();
 }
@@ -1532,13 +1630,13 @@ document.addEventListener('click', (e) => {
       if (!shot && !green) break;
       gpsHomeFix((f) => {
         const parts = [];
+        live.fix = { lat: f.lat, lon: f.lon, acc: f.acc, weak: false, t: Date.now() };
         if (shot) {
           const m = metresBetween(shot.from, f);
           shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(shot.from.acc + f.acc) };
           gpsRange(shot, shot.gps.m);
-          parts.push(clubById(shot.club).name + ' ' + distText(m));
+          parts.push(clubById(shot.club).name + ' went ' + distText(m));
         }
-        if (green) parts.push(distText(metresBetween(f, green)) + ' to the green');
         ui.ballNote = { text: parts.join(' · '), hole: r.hole, n: entries(r).length };
         ui.ballFix = { fix: f, t: Date.now(), hole: r.hole }; // your next shot starts here
       });
