@@ -1065,7 +1065,7 @@ function vClubs() {
   const btns = bag.map((c) => {
     const ti = tips.indexOf(c.id);
     const cls = ti === 0 ? 'last' : ti === 1 ? 'tip2' : !tips.length && c.id === lastClub ? 'last' : '';
-    const sub = ti >= 0 ? 'working here' : c.id === lastClub ? 'last used' : '';
+    const sub = ti >= 0 ? 'best club' : c.id === lastClub ? 'last used' : '';
     return '<button type="button" class="club ' + cls + '" data-a="club" data-i="' + c.id + '"><b>' + c.short + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
   }).join('');
   return '<div class="bar"><button type="button" class="back" data-a="home">' + ICON.back + 'Back</button>' + badge() + '</div>' +
@@ -1556,7 +1556,7 @@ function yardParts(r) {
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
-const APP_VERSION = 'v34';
+const APP_VERSION = 'v35';
 /* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
    (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
@@ -1583,20 +1583,32 @@ function clubTips(gm) {
     for (const o of q.oops || []) { const m = o.gps ? shotMetres({ club: o.club, gps: o.gps }) : null; if (m !== null) bad.push({ c: o.club, m: m }); }
   }
   if (!good.length) return { text: '', ids: [] };
+  /* ONE best club for the yardage left (owner 11-30: "what club works best for that yardage").
+     1. Clubs with good shots near the yardage (within 10%, at least 10 yd): the best record there wins
+        (level weights, minus 2 per nearby Oops; tie → average closest to the yardage).
+     2. None near: the club whose good shots average closest to the yardage (if within 20%, at least 20 yd).
+     3. Farther than every club goes (a long tee shot): your longest working club by its normal reach, never a short iron. */
   const tol = Math.max(10 * 0.9144, gm * 0.1);
-  const maxM = Math.max.apply(null, good.map((g) => g.m));
-  let pick, lead;
-  // Long one (owner 11-30, 9-iron still suggested off the tee): go by what each club normally hits, not by saved distances,
-  // so only your long clubs that have been working show (top of normal range at least 75% of your longest working club's).
-  const reach = (id) => { const c = clubById(id); return c.yd ? c.yd[0] + 4 * c.yd[1] : 0; };
-  if (gm > maxM + tol) { const top = Math.max.apply(null, good.map((g) => reach(g.c))); pick = good.filter((g) => reach(g.c) >= top * 0.75); lead = 'Long one · your long clubs: '; }
-  else { pick = good.filter((g) => Math.abs(g.m - gm) <= tol); lead = '✓ Working here: '; }
   const by = {};
-  for (const g of pick) { const b = by[g.c] = by[g.c] || { n: 0, sc: 0 }; b.n++; b.sc += g.w; }
+  for (const g of good) {
+    const b = by[g.c] = by[g.c] || { n: 0, sum: 0, near: 0, sc: 0 };
+    b.n++; b.sum += g.m;
+    if (Math.abs(g.m - gm) <= tol) { b.near++; b.sc += g.w; }
+  }
   for (const o of bad) if (by[o.c] && Math.abs(o.m - gm) <= tol) by[o.c].sc -= 2;
-  const top = Object.keys(by).filter((k) => by[k].sc > 0).sort((a, b) => by[b].sc - by[a].sc || by[b].n - by[a].n).slice(0, 2);
-  if (!top.length) return { text: 'No good shots near ' + distText(gm) + ' yet', ids: [] };
-  return { text: lead + top.map((k) => clubById(k).name + ' (' + by[k].n + ' good)').join(' · '), ids: top };
+  const ids = Object.keys(by), avg = (k) => by[k].sum / by[k].n, off = (k) => Math.abs(avg(k) - gm);
+  const reach = (id) => { const c = clubById(id); return c.yd ? c.yd[0] + 4 * c.yd[1] : 0; };
+  const near = ids.filter((k) => by[k].near && by[k].sc > 0).sort((x, y) => by[y].sc - by[x].sc || off(x) - off(y));
+  if (near.length) { const k = near[0]; return { text: '✓ Best club: ' + clubById(k).name + ' · ' + by[k].near + ' good from about here', ids: [k] }; }
+  const longest = Math.max.apply(null, ids.map(avg));
+  if (gm > longest + tol) {
+    const k = ids.slice().sort((x, y) => reach(y) - reach(x) || avg(y) - avg(x))[0];
+    return { text: '✓ Best club: ' + clubById(k).name + ' · your longest club working', ids: [k] };
+  }
+  const k = ids.slice().sort((x, y) => off(x) - off(y))[0];
+  // Too far from anything you've hit well (e.g. 60 yd when your shortest good ones are 8-irons): say so, don't guess.
+  if (off(k) > Math.max(20 * 0.9144, gm * 0.2)) return { text: 'No good shots near ' + distText(gm) + ' yet', ids: [] };
+  return { text: '✓ Best club: ' + clubById(k).name + ' · good ones average ' + distText(avg(k)), ids: [k] };
 }
 /* Strokes on this hole (owner 2026-11-30): a box at the left of the bar when Keep score is on. It stays on the green and when GPS is off. */
 function yardBar(r) {
