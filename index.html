@@ -202,7 +202,12 @@ h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 /* GPS shot distance strip on screen 1 */
 .ydbar { flex: 0 0 auto; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; border: 0;
   border-radius: 16px; background: #14532D; color: #FFFFFF; text-align: left; min-height: 58px; }
-.ydbar .yl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ydbar .yl { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.ydbar .yst { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 48px;
+  padding-right: 12px; border-right: 1px solid rgba(255,255,255,0.35); }
+.ydbar .yst b { font-family: var(--font-display); font-size: 30px; font-weight: 800; line-height: 1; }
+.ydbar .yst span { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; opacity: 0.8; }
+#app.tight .ydbar .yst b { font-size: 26px; }
 .ydbar .yk { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; opacity: 0.8; white-space: nowrap; }
 .ydbar .ys { font-size: 13px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ydbar .yn { font-family: var(--font-display); font-size: 36px; font-weight: 800; line-height: 1; white-space: nowrap; flex: 0 0 auto; }
@@ -1483,18 +1488,26 @@ function yardParts(r) {
   else if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length && ui.ballNote.text) sub = ui.ballNote.text;
   else if (!green && !shot) sub = 'Learned after your first putt here';
   else if (!f) sub = 'Finding you…';
-  else if (green && shot) sub = clubById(shot.club).name + ' · ' + distText(metresBetween(shot.from, f)) + ' from where you hit';
+  else if (green && shot) sub = clubById(shot.club).name + ' · ' + distText(metresBetween(shot.from, f)) + (r.score ? '' : ' from where you hit');
   else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
   else sub = green ? 'Live · updates as you walk' : 'from where you hit · green not mapped';
   if (green || shot) n = n || '—';
   return { key: key, sub: sub, n: n };
 }
+/* Strokes on this hole (owner 2026-11-30): a box at the left of the bar when Keep score is on. It stays on the green and when GPS is off. */
 function yardBar(r) {
-  if (!gpsOn()) return '';
   const last = lastOnHole(r, r.hole);
-  if (last && clubById(last.club).putter) return ''; // on the green
+  const onGreen = !!(last && clubById(last.club).putter);
+  const gps = gpsOn() && !onGreen;
+  if (!gps && !r.score) return '';
+  const n = r.scores[r.hole] || 0;
+  const st = r.score ? '<span class="yst"><b>' + n + '</b><span>' + (n === 1 ? 'STROKE' : 'STROKES') + '</span></span>' : '';
+  if (!gps) {
+    const par = parOf(r, r.hole);
+    return '<div class="ydbar">' + st + '<span class="yl"><span class="yk">' + (onGreen ? 'ON THE GREEN' : 'HOLE ' + r.hole) + '</span><span class="ys">' + (par ? 'Par ' + par : 'Strokes on this hole') + '</span></span></div>';
+  }
   const p = yardParts(r);
-  return '<button type="button" class="ydbar" id="ydbar" data-a="gpsball" aria-label="Distance. Tap for a careful reading">' +
+  return '<button type="button" class="ydbar" id="ydbar" data-a="gpsball" aria-label="Distance. Tap for a careful reading">' + st +
     '<span class="yl"><span class="yk" id="ydk">' + esc(p.key) + '</span><span class="ys" id="yds">' + esc(p.sub) + '</span></span>' +
     '<span class="yn" id="ydn">' + p.n + '</span></button>';
 }
