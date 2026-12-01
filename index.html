@@ -1234,14 +1234,15 @@ function vSettings() {
   } else if (ui.tab === 'sound') {
     const tg = (k, label, sub) => '<div class="toggle"><span><b>' + label + '</b><br><span class="muted" style="font-size:13px">' + sub + '</span></span><button type="button" class="switch ' + (s[k] ? 'on' : '') + '" data-a="toggle" data-i="' + k + '" aria-pressed="' + !!s[k] + '" aria-label="' + label + '"></button></div>';
     body = '<div class="card" style="padding-block:2px">' + tg('sound', 'Sound', 'Dings, chimes and the spoken message') + tg('voice', 'Read the message out loud', 'Uses your phone\'s built-in voice') +
-      tg('confetti', 'Confetti', 'On the celebration screen') + tg('auto', 'Go back on its own', 'After the celebration (not for a hole in one, or when the scorecard is on it)') +
-      tg('cardFirst', 'Scorecard on screen 1', 'Off: the scorecard shows on the page after each shot, which waits for Keep playing or Next hole') + '</div>';
+      tg('confetti', 'Confetti', 'On the celebration screen') + tg('auto', 'Go back on its own', 'After the celebration (not for a hole in one, or when the scorecard is on it)') + '</div>';
   } else if (ui.tab === 'bag') {
     body = '<p class="muted" style="margin:0">Tap the clubs you carry. They show on the club screen.</p><div class="bag">' +
       CLUBS.map((c) => '<button type="button" class="' + (s.bag.includes(c.id) ? 'on' : '') + '" data-a="bag" data-i="' + c.id + '" aria-pressed="' + s.bag.includes(c.id) + '">' + c.short + '</button>').join('') + '</div>';
   } else {
     body = '<div class="card toggle"><span><b>Track everything</b><br><span class="muted" style="font-size:13px">Shows the Oops button on screen 1 for shots that didn\'t go well, and a range list in My golf showing your weakest clubs. You can also hide or show it from the ☰ menu.</span></span>' +
       '<button type="button" class="switch ' + (oopsOn() ? 'on' : '') + '" data-a="oopstoggle" aria-pressed="' + oopsOn() + '" aria-label="Track everything"></button></div>' +
+      '<div class="card toggle"><span><b>Scorecard on screen 1</b><br><span class="muted" style="font-size:13px">Off: the scorecard shows on the page after each shot, which waits for Keep playing or Next hole.</span></span>' +
+      '<button type="button" class="switch ' + (s.cardFirst ? 'on' : '') + '" data-a="toggle" data-i="cardFirst" aria-pressed="' + !!s.cardFirst + '" aria-label="Scorecard on screen 1"></button></div>' +
       '<div class="field"><span class="lbl">Distances</span><div class="seg">' +
       [['yd', 'Yards and feet'], ['m', 'Metres']].map((u) => '<button type="button" class="' + (s.units === u[0] ? 'on' : '') + '" data-a="units" data-i="' + u[0] + '">' + u[1] + '</button>').join('') + '</div></div>' +
       '<div class="card toggle"><span><b>GPS shot distance</b><br><span class="muted" style="font-size:13px">The green bar on the main screen shows the yards to the middle of the green, updating as you walk (GPS is only on while that screen is open). Every shot you log records where you hit from, so the bar also shows how far your last shot went; tap the bar for a careful reading. Straight-line distance; putts aren\'t measured. Doesn\'t work inside the Claude app.</span></span>' +
