@@ -568,7 +568,7 @@ function lastScoreChoice() {
   return [data.cur].concat(data.rounds || []).some((x) => x && x.score);
 }
 const ui = { screen: data.cur ? 'home' : 'start', lv: 1, beat: 0, clubId: null, tags: [], hk: 0, nk: 0, cele: null,
-  scoreHidden: false, tab: 'buttons', sheet: false, soundBlocked: false, start: { course: '', holes: 18, group: 3, score: lastScoreChoice() }, copied: '' };
+  scoreHidden: false, tab: 'more', sheet: false, soundBlocked: false, start: { course: '', holes: 18, group: 3, score: lastScoreChoice() }, copied: '' };
 let timer = null;
 
 /* ---------- helpers ---------- */
@@ -1226,7 +1226,7 @@ function vRound() {
 }
 function vSettings() {
   const s = S();
-  const tabs = [['buttons', 'Buttons'], ['sound', 'Sound'], ['bag', 'My Bag'], ['more', 'More']]
+  const tabs = [['more', 'Tracking'], ['bag', 'My Bag'], ['buttons', 'Buttons'], ['sound', 'Sound']]
     .map((t) => '<button type="button" class="' + (ui.tab === t[0] ? 'on' : '') + '" data-a="tab" data-i="' + t[0] + '">' + t[1] + '</button>').join('');
   let body = '';
   if (ui.tab === 'buttons') {
