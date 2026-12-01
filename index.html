@@ -1397,6 +1397,7 @@ function gpsRange(x, m) {
   const c = clubById(x.club);
   if (c.putter) return;
   const yd = m / 0.9144, a = c.yd[0], st = c.yd[1];
+  if (yd < Math.max(10, a * 0.4) || yd > a + 5 * st) return; // bad reading (standing still, or logged from somewhere else): keep the tapped range
   if (x.riTap === undefined) x.riTap = x.ri;
   x.ri = yd < a ? 0 : Math.min(5, 1 + Math.floor((yd - a) / st));
 }
@@ -1556,14 +1557,22 @@ function yardParts(r) {
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
-const APP_VERSION = 'v35';
+const APP_VERSION = 'v36';
 /* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
    (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
   const c = clubById(x.club);
   if (c.putter || !c.yd) return null;
   const a = c.yd[0], st = c.yd[1];
-  if (x.gps && x.gps.m > 0) return x.gps.m / 0.9144 <= a + 5 * st ? x.gps.m : null;
+  // Too short is a bad reading too (owner 11-30: shots logged standing still read 1 yd, so a Driver showed "near" a green 2 yd away).
+  // Minimum = 40% of the club's shortest range (Driver 72 yd, 9-iron 36 yd), never under 10 yd.
+  if (x.gps && x.gps.m > 0) {
+    const yd = x.gps.m / 0.9144;
+    if (yd <= a + 5 * st && yd >= Math.max(10, a * 0.4)) return x.gps.m;
+    // Bad reading: fall back to the range button you tapped (GPS may have overwritten ri; the tap is kept in riTap).
+    const ri = x.riTap !== undefined ? x.riTap : x.ri;
+    return ri >= 0 ? (a + (ri - 1) * st + st / 2) * 0.9144 : null;
+  }
   if (!(x.ri >= 0)) return null;
   return (a + (x.ri - 1) * st + st / 2) * 0.9144; // 1 yd = 0.9144 m exactly
 }
