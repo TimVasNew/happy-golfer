@@ -71,7 +71,7 @@ h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
   border-radius: 14px; padding: 4px 12px; min-width: 64px; }
 .count b { font-family: var(--font-display); font-size: 22px; color: var(--mid); line-height: 1.1; }
 .count span { font-size: 11px; font-weight: 600; color: var(--muted); }
-button.count { height: auto; font: inherit; color: inherit; cursor: pointer; }
+button.count { height: auto; white-space: nowrap; font: inherit; color: inherit; cursor: pointer; }
 .glhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .glhead .pill { height: 34px; font-size: 13px; box-shadow: none; }
 .glhead .n { font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--muted); }
@@ -216,6 +216,11 @@ button.count { height: auto; font: inherit; color: inherit; cursor: pointer; }
 #app.tight .ydbar .yst b { font-size: 26px; }
 .ydbar .yk { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; opacity: 0.8; white-space: nowrap; }
 .ydbar .ys { font-size: 13px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ydbar.hastip { flex-wrap: wrap; row-gap: 4px; }
+.ydbar.hastip .yl { flex-basis: 0; }
+.ydbar .yc { flex: 1 0 100%; order: 9; font-size: 13px; font-weight: 700; color: #FDE68A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid rgba(255,255,255,0.18); padding-top: 4px; }
+.ydbar .yc:empty { display: none; }
+#app.tighter .ydbar .yc { font-size: 11px; }
 .ydbar .yn { font-family: var(--font-display); font-size: 36px; font-weight: 800; line-height: 1; white-space: nowrap; flex: 0 0 auto; }
 .ydbar .yn small { font-size: 17px; }
 #app.tight .ydbar { padding: 5px 14px; min-height: 50px; }
@@ -1536,7 +1541,42 @@ function yardParts(r) {
   else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
   else sub = green ? 'Live · updates as you walk' : 'from where you hit · green not mapped';
   if (green || shot) n = n || '—';
-  return { key: key, sub: sub, n: n };
+  const tip = green && f && !rough && !far && !ui.gpsBusy ? clubTips(gm) : '';
+  return { key: key, sub: sub, n: n, tip: tip };
+}
+/* Club tips (owner 2026-11-30): which clubs have been working at the distance to the green, from this round and the last finished round.
+   Shot distance = its GPS measure if it has one, otherwise the middle of the range tapped (ends: half a step past the edge).
+   Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
+   hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
+const TIP_W = [5, 4, 3, 2, 1];
+function shotMetres(x) {
+  if (x.gps && x.gps.m > 0) return x.gps.m;
+  if (!(x.ri >= 0)) return null;
+  const c = clubById(x.club);
+  if (c.putter || !c.yd) return null;
+  const a = c.yd[0], st = c.yd[1];
+  return (a + (x.ri - 1) * st + st / 2) * 0.9144; // 1 yd = 0.9144 m exactly
+}
+function clubTips(gm) {
+  const r = data.cur;
+  const rounds = [r].concat(data.rounds && data.rounds.length ? [data.rounds[data.rounds.length - 1]] : []);
+  const good = [], bad = [];
+  for (const q of rounds) {
+    for (const x of q.shots) { const m = shotMetres(x); if (m !== null && !clubById(x.club).putter) good.push({ c: x.club, m: m, w: x.hio ? 5 : x.beat > 0 ? 3 : TIP_W[x.lv] || 1 }); }
+    for (const o of q.oops || []) if (o.gps && o.gps.m > 0 && !clubById(o.club).putter) bad.push({ c: o.club, m: o.gps.m });
+  }
+  if (!good.length) return '';
+  const tol = Math.max(10 * 0.9144, gm * 0.1);
+  const maxM = Math.max.apply(null, good.map((g) => g.m));
+  let pick, lead;
+  if (gm > maxM + tol) { pick = good.filter((g) => g.m >= maxM * 0.9); lead = 'Long one · farthest: '; }
+  else { pick = good.filter((g) => Math.abs(g.m - gm) <= tol); lead = '✓ Working here: '; }
+  const by = {};
+  for (const g of pick) { const b = by[g.c] = by[g.c] || { n: 0, sc: 0 }; b.n++; b.sc += g.w; }
+  for (const o of bad) if (by[o.c] && Math.abs(o.m - gm) <= tol) by[o.c].sc -= 2;
+  const top = Object.keys(by).filter((k) => by[k].sc > 0).sort((a, b) => by[b].sc - by[a].sc || by[b].n - by[a].n).slice(0, 2);
+  if (!top.length) return 'No good shots near ' + distText(gm) + ' yet';
+  return lead + top.map((k) => clubById(k).name + ' (' + by[k].n + ' good)').join(' · ');
 }
 /* Strokes on this hole (owner 2026-11-30): a box at the left of the bar when Keep score is on. It stays on the green and when GPS is off. */
 function yardBar(r) {
@@ -1551,8 +1591,8 @@ function yardBar(r) {
     return '<div class="ydbar">' + st + '<span class="yl"><span class="yk">' + (onGreen ? 'ON THE GREEN' : 'HOLE ' + r.hole) + '</span><span class="ys">' + (par ? 'Par ' + par : 'Strokes on this hole') + '</span></span></div>';
   }
   const p = yardParts(r);
-  return '<button type="button" class="ydbar" id="ydbar" data-a="gpsball" aria-label="Distance. Tap for a careful reading">' + st +
-    '<span class="yl"><span class="yk" id="ydk">' + esc(p.key) + '</span><span class="ys" id="yds">' + esc(p.sub) + '</span></span>' +
+  return '<button type="button" class="ydbar' + (p.tip ? ' hastip' : '') + '" id="ydbar" data-a="gpsball" aria-label="Distance. Tap for a careful reading">' + st +
+    '<span class="yl"><span class="yk" id="ydk">' + esc(p.key) + '</span><span class="ys" id="yds">' + esc(p.sub) + '</span></span><span class="yc" id="ydc">' + esc(p.tip) + '</span>' +
     '<span class="yn" id="ydn">' + p.n + '</span></button>';
 }
 function livePaint() {
@@ -1561,6 +1601,7 @@ function livePaint() {
   const k = document.getElementById('ydk'), sb = document.getElementById('yds'), n = document.getElementById('ydn');
   if (!k) return;
   k.textContent = p.key; sb.textContent = p.sub; n.innerHTML = p.n;
+  const c = document.getElementById('ydc'); if (c && c.textContent !== p.tip) { c.textContent = p.tip; document.getElementById('ydbar').classList.toggle('hastip', !!p.tip); fitScreen(); }
 }
 function vGps() {
   const g = ui.gps;
