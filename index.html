@@ -1043,7 +1043,7 @@ function vSheet() {
     (data.cur && data.cur.hole > 1 ? '<button type="button" data-a="prevhole">Back one hole</button>' : '') +
     '<button type="button" data-a="finish">Finish round now</button>' +
     '<button type="button" class="danger" data-a="discard">Throw away this round</button>' +
-    '<button type="button" data-a="closesheet">Close</button></div></div>';
+    '<button type="button" data-a="closesheet">Close</button><div class="muted" style="text-align:center;font-size:12px">Happy Golfer ' + APP_VERSION + '</div></div></div>';
 }
 function badge() {
   if (ui.oopsMode) return '<span class="pill" style="background:var(--surface);color:var(--muted);border:2px dashed var(--line-strong)">OOPS</span>';
@@ -1556,6 +1556,7 @@ function yardParts(r) {
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
+const APP_VERSION = 'v34';
 /* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
    (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
@@ -1585,7 +1586,10 @@ function clubTips(gm) {
   const tol = Math.max(10 * 0.9144, gm * 0.1);
   const maxM = Math.max.apply(null, good.map((g) => g.m));
   let pick, lead;
-  if (gm > maxM + tol) { pick = good.filter((g) => g.m >= maxM * 0.9); lead = 'Long one · farthest: '; }
+  // Long one (owner 11-30, 9-iron still suggested off the tee): go by what each club normally hits, not by saved distances,
+  // so only your long clubs that have been working show (top of normal range at least 75% of your longest working club's).
+  const reach = (id) => { const c = clubById(id); return c.yd ? c.yd[0] + 4 * c.yd[1] : 0; };
+  if (gm > maxM + tol) { const top = Math.max.apply(null, good.map((g) => reach(g.c))); pick = good.filter((g) => reach(g.c) >= top * 0.75); lead = 'Long one · your long clubs: '; }
   else { pick = good.filter((g) => Math.abs(g.m - gm) <= tol); lead = '✓ Working here: '; }
   const by = {};
   for (const g of pick) { const b = by[g.c] = by[g.c] || { n: 0, sc: 0 }; b.n++; b.sc += g.w; }
