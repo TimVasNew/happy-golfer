@@ -112,6 +112,7 @@ button.count { height: auto; white-space: nowrap; font: inherit; color: inherit;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; max-height: 120px; }
 .club b { font-family: var(--font-display); font-size: clamp(20px, 6.6vw, 26px); }
 .club small { font-size: 11px; font-weight: 600; }
+.club.tip2 { border-color: var(--gold); border-width: 3px; box-shadow: 0 3px 0 var(--gold-shadow); }
 .club.last { background: var(--gold); color: var(--on-gold); border-color: var(--gold-shadow); box-shadow: 0 3px 0 var(--gold-shadow); }
 
 /* Club page */
@@ -1059,8 +1060,14 @@ function vClubs() {
   const r = data.cur;
   const lastClub = r.shots.length ? r.shots[r.shots.length - 1].club : null;
   const bag = CLUBS.filter((c) => S().bag.includes(c.id));
-  const btns = bag.map((c) => '<button type="button" class="club ' + (c.id === lastClub ? 'last' : '') + '" data-a="club" data-i="' + c.id + '"><b>' + c.short + '</b>' +
-    (c.id === lastClub ? '<small>last used</small>' : '') + '</button>').join('');
+  // Gold goes on the club the tips suggest (owner 11-30); with no suggestion, on the last club used as before.
+  const tips = ui.oopsMode ? [] : tipsHere();
+  const btns = bag.map((c) => {
+    const ti = tips.indexOf(c.id);
+    const cls = ti === 0 ? 'last' : ti === 1 ? 'tip2' : !tips.length && c.id === lastClub ? 'last' : '';
+    const sub = ti >= 0 ? 'working here' : c.id === lastClub ? 'last used' : '';
+    return '<button type="button" class="club ' + cls + '" data-a="club" data-i="' + c.id + '"><b>' + c.short + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+  }).join('');
   return '<div class="bar"><button type="button" class="back" data-a="home">' + ICON.back + 'Back</button>' + badge() + '</div>' +
     '<h1 class="title">Which club?</h1>' +
     '<div class="clubgrid grow">' + btns + '</div>';
@@ -1541,7 +1548,7 @@ function yardParts(r) {
   else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
   else sub = green ? 'Live · updates as you walk' : 'from where you hit · green not mapped';
   if (green || shot) n = n || '—';
-  const tip = green && f && !rough && !far && !ui.gpsBusy ? clubTips(gm) : '';
+  const tip = green && f && !rough && !far && !ui.gpsBusy ? clubTips(gm).text : '';
   return { key: key, sub: sub, n: n, tip: tip };
 }
 /* Club tips (owner 2026-11-30): which clubs have been working at the distance to the green, from this round and the last finished round.
@@ -1549,13 +1556,22 @@ function yardParts(r) {
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
+/* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
+   (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
-  if (x.gps && x.gps.m > 0) return x.gps.m;
-  if (!(x.ri >= 0)) return null;
   const c = clubById(x.club);
   if (c.putter || !c.yd) return null;
   const a = c.yd[0], st = c.yd[1];
+  if (x.gps && x.gps.m > 0) return x.gps.m / 0.9144 <= a + 5 * st ? x.gps.m : null;
+  if (!(x.ri >= 0)) return null;
   return (a + (x.ri - 1) * st + st / 2) * 0.9144; // 1 yd = 0.9144 m exactly
+}
+function tipsHere() {
+  const r = data.cur, green = r && greenFor(r, r.hole);
+  const f = live.fix && Date.now() - live.fix.t < 60000 ? live.fix : null;
+  if (!green || !f || f.acc > ROUGH_M) return [];
+  const gm = metresBetween(f, green);
+  return gm > FAR_M ? [] : clubTips(gm).ids;
 }
 function clubTips(gm) {
   const r = data.cur;
@@ -1563,9 +1579,9 @@ function clubTips(gm) {
   const good = [], bad = [];
   for (const q of rounds) {
     for (const x of q.shots) { const m = shotMetres(x); if (m !== null && !clubById(x.club).putter) good.push({ c: x.club, m: m, w: x.hio ? 5 : x.beat > 0 ? 3 : TIP_W[x.lv] || 1 }); }
-    for (const o of q.oops || []) if (o.gps && o.gps.m > 0 && !clubById(o.club).putter) bad.push({ c: o.club, m: o.gps.m });
+    for (const o of q.oops || []) { const m = o.gps ? shotMetres({ club: o.club, gps: o.gps }) : null; if (m !== null) bad.push({ c: o.club, m: m }); }
   }
-  if (!good.length) return '';
+  if (!good.length) return { text: '', ids: [] };
   const tol = Math.max(10 * 0.9144, gm * 0.1);
   const maxM = Math.max.apply(null, good.map((g) => g.m));
   let pick, lead;
@@ -1575,8 +1591,8 @@ function clubTips(gm) {
   for (const g of pick) { const b = by[g.c] = by[g.c] || { n: 0, sc: 0 }; b.n++; b.sc += g.w; }
   for (const o of bad) if (by[o.c] && Math.abs(o.m - gm) <= tol) by[o.c].sc -= 2;
   const top = Object.keys(by).filter((k) => by[k].sc > 0).sort((a, b) => by[b].sc - by[a].sc || by[b].n - by[a].n).slice(0, 2);
-  if (!top.length) return 'No good shots near ' + distText(gm) + ' yet';
-  return lead + top.map((k) => clubById(k).name + ' (' + by[k].n + ' good)').join(' · ');
+  if (!top.length) return { text: 'No good shots near ' + distText(gm) + ' yet', ids: [] };
+  return { text: lead + top.map((k) => clubById(k).name + ' (' + by[k].n + ' good)').join(' · '), ids: top };
 }
 /* Strokes on this hole (owner 2026-11-30): a box at the left of the bar when Keep score is on. It stays on the green and when GPS is off. */
 function yardBar(r) {
