@@ -1368,7 +1368,7 @@ function gpsTagShot(x) {
     x.from = { lat: Math.round(f.lat * 1e6) / 1e6, lon: Math.round(f.lon * 1e6) / 1e6, acc: Math.round(f.acc) };
     const prev = lastOnHole(r, x.hole, x.t);
     // Only if logged within 10 minutes of the last shot (logging later, from the cart, would measure the wrong spot).
-    if (prev && prev.from && !prev.gps && !clubById(prev.club).putter && x.t - prev.t < 600000) {
+    if (prev && prev.from && !prev.gps && !clubById(prev.club).putter && x.t - prev.t < 600000 && metresBetween(prev.from, x.from) <= FAR_M) {
       prev.gps = { m: Math.round(metresBetween(prev.from, x.from) * 10) / 10, acc: Math.round(prev.from.acc + x.from.acc), auto: true };
       gpsRange(prev, prev.gps.m);
     }
@@ -1473,14 +1473,19 @@ function liveSync() {
   }
 }
 document.addEventListener('visibilitychange', liveSync);
+/* Farther than 1000 yd (914.4 m, longer than any hole) = not on this hole: no yardage shown, no shot saved (owner 2026-11-30: showed 10000 yd at home). */
+const FAR_M = 914.4;
+const farText = (m) => (S().units === 'm' ? (m / 1000).toFixed(1) + ' km' : (m / 1609.344).toFixed(1) + ' mi'); // 1 mi = 1609.344 m exactly
 function yardParts(r) {
   const last = lastOnHole(r, r.hole), green = greenFor(r, r.hole);
   const shot = last && last.from && !clubById(last.club).putter ? last : null;
   const f = live.fix && Date.now() - live.fix.t < 60000 ? live.fix : null;
   const num = (m) => (S().units === 'm' ? Math.round(m) + '<small> m</small>' : Math.round(ydOf(m)) + '<small> yd</small>'); // 1 yd = 0.9144 m exactly
   let key, n = '', sub;
-  if (green) { key = '📍 TO THE GREEN'; if (f) n = num(metresBetween(f, green)); }
-  else if (shot) { key = '📍 YOUR ' + clubById(shot.club).name.toUpperCase(); if (f) n = num(metresBetween(shot.from, f)); }
+  const gm = f && green ? metresBetween(f, green) : null, sm = f && shot ? metresBetween(shot.from, f) : null;
+  const far = gm !== null ? gm > FAR_M : sm !== null && sm > FAR_M;
+  if (green) { key = '📍 TO THE GREEN'; if (f && !far) n = num(gm); }
+  else if (shot) { key = '📍 YOUR ' + clubById(shot.club).name.toUpperCase(); if (f && !far) n = num(sm); }
   else key = '📍 GREEN NOT MAPPED';
   if (ui.gpsBusy) sub = 'Careful reading… hold still';
   else if (ui.gpsNote) sub = ui.gpsNote;
@@ -1488,7 +1493,8 @@ function yardParts(r) {
   else if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length && ui.ballNote.text) sub = ui.ballNote.text;
   else if (!green && !shot) sub = 'Learned after your first putt here';
   else if (!f) sub = 'Finding you…';
-  else if (green && shot) sub = clubById(shot.club).name + ' · ' + distText(metresBetween(shot.from, f)) + (r.score ? '' : ' from where you hit');
+  else if (far) sub = 'Not near hole ' + r.hole + ' (' + farText(gm !== null ? gm : sm) + ' away)';
+  else if (green && shot && sm <= FAR_M) sub = clubById(shot.club).name + ' · ' + distText(metresBetween(shot.from, f)) + (r.score ? '' : ' from where you hit');
   else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
   else sub = green ? 'Live · updates as you walk' : 'from where you hit · green not mapped';
   if (green || shot) n = n || '—';
@@ -1645,7 +1651,7 @@ document.addEventListener('click', (e) => {
       gpsHomeFix((f) => {
         const parts = [];
         live.fix = { lat: f.lat, lon: f.lon, acc: f.acc, weak: false, t: Date.now() };
-        if (shot) {
+        if (shot && metresBetween(shot.from, f) <= FAR_M) {
           const m = metresBetween(shot.from, f);
           shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(shot.from.acc + f.acc) };
           gpsRange(shot, shot.gps.m);
