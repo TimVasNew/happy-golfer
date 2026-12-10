@@ -1396,7 +1396,19 @@ function greenFor(r, h) {
   const m = COURSE_GREENS[c.key] && COURSE_GREENS[c.key][c.h - 1];
   if (m) return { lat: m[0], lon: m[1], src: 'map' };
   const l = data.greens && data.greens[c.key] && data.greens[c.key][c.h];
-  return l ? { lat: l.lat, lon: l.lon, src: 'learned' } : null;
+  return l && greenFits(r, h, l) ? { lat: l.lat, lon: l.lon, src: 'learned' } : null;
+}
+/* v39: a green learned from a putt is only believed if it is a sensible distance from where this hole was started:
+   between 50% and 130% of the card yardage, straight line (1 yd = 0.9144 m exactly). A test putt entered at home, or on the wrong
+   hole, put the "green" beside the tee and the bar read 15 yd with the real green miles away.
+   No card yardage: it can't be checked and is used as before. Before the first shot on the hole there is no tee spot to check
+   against, so only greens saved as checked (ok, v39 on) are used; older ones wait for the first shot, and the card yardage shows meanwhile. */
+function greenFits(r, h, pt) {
+  const y = yardOf(r, h), tee = teeSpot(r, h);
+  if (!y) return true;
+  if (!tee) return !!pt.ok;
+  const d = metresBetween(tee, pt) / 0.9144;
+  return d >= y * 0.5 && d <= y * 1.3;
 }
 const entries = (r) => r.shots.concat(r.oops || []);
 /* GPS fills in the range button: once a good shot is measured, its saved range becomes the one the measured distance falls in.
@@ -1432,14 +1444,15 @@ function gpsTagShot(x) {
     // Putts start all over the green, so after a few rounds the average sits near the middle.
     const firstPutt = clubById(x.club).putter && !entries(r).some((y) => y !== x && y.hole === x.hole && clubById(y.club).putter && y.t < x.t);
     const g0 = greenFor(r, x.hole);
-    if (firstPutt && (!g0 || g0.src === 'learned')) {
+    // v39: only a putt a sensible distance from the tee spot is learned; a saved green that doesn't fit is replaced, not averaged in.
+    if (firstPutt && (!g0 || g0.src === 'learned') && greenFits(r, x.hole, x.from)) {
       const c = courseHole(r, x.hole);
       data.greens = data.greens || {};
       data.greens[c.key] = data.greens[c.key] || {};
-      const old = data.greens[c.key][c.h], n = old ? old.n || 1 : 0;
+      const old = g0 ? data.greens[c.key][c.h] : null, n = old ? old.n || 1 : 0;
       data.greens[c.key][c.h] = old
-        ? { lat: Math.round(((old.lat * n + x.from.lat) / (n + 1)) * 1e6) / 1e6, lon: Math.round(((old.lon * n + x.from.lon) / (n + 1)) * 1e6) / 1e6, n: n + 1 }
-        : { lat: x.from.lat, lon: x.from.lon, n: 1 };
+        ? { lat: Math.round(((old.lat * n + x.from.lat) / (n + 1)) * 1e6) / 1e6, lon: Math.round(((old.lon * n + x.from.lon) / (n + 1)) * 1e6) / 1e6, n: n + 1, ok: !!yardOf(r, x.hole) || !!old.ok }
+        : { lat: x.from.lat, lon: x.from.lon, n: 1, ok: !!yardOf(r, x.hole) };
     }
     save();
     if (ui.screen === 'home') render();
@@ -1610,7 +1623,7 @@ function yardParts(r) {
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
-const APP_VERSION = 'v38';
+const APP_VERSION = 'v39';
 /* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
    (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
