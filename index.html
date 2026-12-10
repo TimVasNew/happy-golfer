@@ -120,6 +120,9 @@ button.count { height: auto; white-space: nowrap; font: inherit; color: inherit;
   display: flex; flex-direction: column; gap: 4px; box-shadow: 0 4px 0 var(--gold-shadow); flex: 0 0 auto; }
 .msg b { font-family: var(--font-display); font-size: clamp(19px, 6vw, 23px); line-height: 1.15; }
 .msg span { font-size: clamp(15px, 4.6vw, 18px); font-weight: 600; line-height: 1.3; }
+.quick { flex: 0 0 auto; width: 100%; }
+#app.tight .quick { height: 44px; }
+@media (max-height: 610px) { #app .quick { height: 40px; } #app .tags { grid-auto-rows: minmax(30px, 1fr); gap: 5px; } #app .tag { min-height: 0; } #app .hio { height: 24px; } #app .msg { padding: 8px 14px; } }
 .label { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; flex: 0 0 auto; }
 .label small { font-size: 12px; color: var(--muted); font-weight: 600; }
 .tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(44px, 1fr); gap: 8px; }
@@ -217,6 +220,8 @@ button.count { height: auto; white-space: nowrap; font: inherit; color: inherit;
 #app.tight .ydbar .yst b { font-size: 26px; }
 .ydbar .yk { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; opacity: 0.8; white-space: nowrap; }
 .ydbar .ys { font-size: 13px; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ydbar .ys.res { white-space: normal; font-size: 15px; font-weight: 800; opacity: 1; line-height: 1.2; }
+.ydbar .yn em { display: block; font-family: var(--font-body, inherit); font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.8; text-align: right; margin-top: 2px; }
 .ydbar.hastip { flex-wrap: wrap; row-gap: 4px; }
 .ydbar.hastip .yl { flex-basis: 0; }
 .ydbar .yc { flex: 1 0 100%; order: 9; font-size: 13px; font-weight: 700; color: #FDE68A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid rgba(255,255,255,0.18); padding-top: 4px; }
@@ -812,9 +817,12 @@ function chooseLines() {
   ui.usedWords = [...used];
   save();
 }
-function logShot(ri, hio) {
+function logShot(ri, hio, quick) {
   const r = data.cur;
   const s = { lv: ui.beat > 0 ? null : ui.lv, beat: ui.beat, club: ui.clubId, tags: ui.tags.slice(), ri: ri, hole: r.hole, t: Date.now(), hio: !!hio };
+  // "Go to Next shot" on the club page (v37): the shot counts (level, club, a stroke, GPS spot) but the tags, the distance
+  // and the celebration are skipped. Straight back to the main screen.
+  if (quick) { s.quick = true; s.strokes = addStrokes(r, 1); r.shots.push(s); save(); gpsTagShot(s); hush(); go('home'); return; }
   const prior = allShots();
   const club = clubById(s.club);
   const rangeTxt = ri >= 0 ? rangeLabels(club)[ri] : '';
@@ -1083,6 +1091,7 @@ function vClub() {
   const ranges = rangeLabels(club).map((l, i) => '<button type="button" class="range" data-a="range" data-i="' + i + '">' + l + '</button>').join('');
   return '<div class="bar"><button type="button" class="back big" data-a="clubs" aria-label="Back to clubs">' + ICON.back + esc(club.name) + '</button>' + badge() + '</div>' +
     '<button type="button" class="msg" data-a="another" aria-label="Show another message"><b>' + esc(head) + '</b><span>' + esc(note) + '</span></button>' +
+    '<button type="button" class="primary quick" data-a="quick">Go to Next shot →</button>' +
     '<div class="label">What was good about it? <small>tap any</small></div>' +
     '<div class="tags grow">' + tags + '</div>' +
     '<div class="label">' + (club.putter ? 'How long was the putt?' : 'How far did it go?') + ' <small>tap one to save</small></div>' +
@@ -1525,39 +1534,61 @@ document.addEventListener('visibilitychange', liveSync);
    it can be miles off (owner 2026-11-30 saw 10000 yd when he was 6000 away). */
 const FAR_M = 914.4, ROUGH_M = 100;
 const farText = (m) => (S().units === 'm' ? (m / 1000).toFixed(1) + ' km' : (m / 1609.344).toFixed(1) + ' mi'); // 1 mi = 1609.344 m exactly
+/* Where this hole started: where the first shot entered on it was hit from. */
+function teeSpot(r, h) {
+  let first = null;
+  for (const x of entries(r)) if (x.hole === h && x.from && (!first || x.t < first.t)) first = x;
+  return first ? first.from : null;
+}
+/* Distance to the green from position f (v37).
+   Green position known (map, or learned from your putts): the real distance, est = false.
+   Not known: the hole's card yardage minus how far you are from where the hole started (straight line), est = true.
+   Before the first shot on the hole that is the card yardage itself. No card yardage either: null. 1 yd = 0.9144 m exactly. */
+function greenDist(r, f) {
+  const green = greenFor(r, r.hole);
+  if (green) return f ? { m: metresBetween(f, green), est: false } : null;
+  const y = yardOf(r, r.hole);
+  if (!y) return null;
+  const tee = teeSpot(r, r.hole);
+  if (!tee) return { m: y * 0.9144, est: true, card: true };
+  return f ? { m: Math.max(0, y * 0.9144 - metresBetween(tee, f)), est: true, gone: metresBetween(tee, f) } : null;
+}
+/* The bar's words (v37): "READY TO HIT" whenever the next shot can be entered; after a shot is entered, "HIT ME when you get
+   to your ball". Tapping there gives two numbers: how far that club went, and how far to the green. */
 function yardParts(r) {
   const last = lastOnHole(r, r.hole), green = greenFor(r, r.hole);
   const shot = last && last.from && !clubById(last.club).putter ? last : null;
+  const waiting = !!(shot && !shot.gps); // a shot is out there and hasn't been measured at the ball yet
   const f = live.fix && Date.now() - live.fix.t < 60000 ? live.fix : null;
-  const num = (m) => (S().units === 'm' ? Math.round(m) + '<small> m</small>' : Math.round(ydOf(m)) + '<small> yd</small>'); // 1 yd = 0.9144 m exactly
-  let key, n = '', sub;
-  const gm = f && green ? metresBetween(f, green) : null, sm = f && shot ? metresBetween(shot.from, f) : null;
-  const far = gm !== null ? gm > FAR_M : sm !== null && sm > FAR_M;
   const rough = !!(f && f.acc > ROUGH_M);
-  if (green) { key = '📍 TO THE GREEN'; if (f && !rough) n = num(gm); }
-  else if (shot) { key = '📍 YOUR ' + clubById(shot.club).name.toUpperCase(); if (f && !rough) n = num(sm); }
-  else key = '📍 GREEN NOT MAPPED';
+  const num = (m, est) => (est ? '≈' : '') + (S().units === 'm' ? Math.round(m) + '<small> m</small>' : Math.round(ydOf(m)) + '<small> yd</small>'); // 1 yd = 0.9144 m exactly
+  const gd = greenDist(r, f && !rough ? f : null);
+  const sm = f && shot ? metresBetween(shot.from, f) : null;
+  const far = gd ? (gd.est ? (gd.gone || 0) > FAR_M : gd.m > FAR_M) : sm !== null && sm > FAR_M;
+  const key = waiting ? '📍 HIT ME' : '📍 READY TO HIT';
+  let n = '', sub, res = false;
+  if (gd) n = num(gd.m, gd.est) + '<em>' + (gd.est ? 'to green, card' : 'to green') + '</em>';
+  else if (shot && f && !rough) n = num(sm) + '<em>from your hit</em>';
+  else n = '—';
   if (ui.gpsBusy) sub = 'Careful reading… hold still';
   else if (ui.gpsNote) sub = ui.gpsNote;
   else if (live.err === 1) sub = 'Location blocked. Allow it for this site.';
-  else if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length && ui.ballNote.text) sub = ui.ballNote.text;
-  else if (!green && !shot) sub = 'Learned after your first putt here';
-  else if (!f) sub = 'Finding you…';
+  else if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length && ui.ballNote.text) { sub = ui.ballNote.text; res = true; }
+  else if (!f) { sub = waiting ? 'when you get to your ball' : (gd && gd.card ? 'Card yardage for this hole' : 'Finding you…'); res = waiting; }
   else if (rough) sub = 'Rough location only (could be ' + (f.acc > FAR_M ? farText(f.acc) : distText(f.acc)) + ' off). Turn on Precise Location.';
   else if (far) sub = 'Not on hole ' + r.hole + ' yet' + (f.weak ? ' · could be ' + distText(f.acc) + ' off' : '');
-  else if (green && shot && sm <= FAR_M) sub = clubById(shot.club).name + ' · ' + distText(metresBetween(shot.from, f)) + (r.score ? '' : ' from where you hit');
+  else if (waiting) { sub = 'when you get to your ball'; res = true; }
   else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
-  else sub = green ? 'Live · updates as you walk' : 'from where you hit · green not mapped';
-  if (green || shot) n = n || '—';
-  const tip = green && f && !rough && !far && !ui.gpsBusy ? clubTips(gm).text : '';
-  return { key: key, sub: sub, n: n, tip: tip };
+  else sub = !gd ? 'No yardage for this hole yet' : gd.card ? 'Card yardage for this hole' : gd.est ? 'Card yardage less how far you have gone' : 'Live · updates as you walk';
+  const tip = gd && !gd.card && f && !rough && !far && !ui.gpsBusy ? clubTips(gd.m).text : '';
+  return { key: key, sub: sub, n: n, tip: tip, res: res };
 }
 /* Club tips (owner 2026-11-30): which clubs have been working at the distance to the green, from this round and the last finished round.
    Shot distance = its GPS measure if it has one, otherwise the middle of the range tapped (ends: half a step past the edge).
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
-const APP_VERSION = 'v36';
+const APP_VERSION = 'v37';
 /* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
    (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
@@ -1577,11 +1608,12 @@ function shotMetres(x) {
   return (a + (x.ri - 1) * st + st / 2) * 0.9144; // 1 yd = 0.9144 m exactly
 }
 function tipsHere() {
-  const r = data.cur, green = r && greenFor(r, r.hole);
+  const r = data.cur;
   const f = live.fix && Date.now() - live.fix.t < 60000 ? live.fix : null;
-  if (!green || !f || f.acc > ROUGH_M) return [];
-  const gm = metresBetween(f, green);
-  return gm > FAR_M ? [] : clubTips(gm).ids;
+  if (!r || !f || f.acc > ROUGH_M) return [];
+  const gd = greenDist(r, f);
+  if (!gd || gd.card || gd.m > FAR_M || (gd.gone || 0) > FAR_M) return [];
+  return clubTips(gd.m).ids;
 }
 function clubTips(gm) {
   const r = data.cur;
@@ -1633,7 +1665,7 @@ function yardBar(r) {
   }
   const p = yardParts(r);
   return '<button type="button" class="ydbar' + (p.tip ? ' hastip' : '') + '" id="ydbar" data-a="gpsball" aria-label="Distance. Tap for a careful reading">' + st +
-    '<span class="yl"><span class="yk" id="ydk">' + esc(p.key) + '</span><span class="ys" id="yds">' + esc(p.sub) + '</span></span><span class="yc" id="ydc">' + esc(p.tip) + '</span>' +
+    '<span class="yl"><span class="yk" id="ydk">' + esc(p.key) + '</span><span class="ys' + (p.res ? ' res' : '') + '" id="yds">' + esc(p.sub) + '</span></span><span class="yc" id="ydc">' + esc(p.tip) + '</span>' +
     '<span class="yn" id="ydn">' + p.n + '</span></button>';
 }
 function livePaint() {
@@ -1641,7 +1673,7 @@ function livePaint() {
   const p = yardParts(data.cur);
   const k = document.getElementById('ydk'), sb = document.getElementById('yds'), n = document.getElementById('ydn');
   if (!k) return;
-  k.textContent = p.key; sb.textContent = p.sub; n.innerHTML = p.n;
+  k.textContent = p.key; sb.textContent = p.sub; sb.classList.toggle('res', !!p.res); n.innerHTML = p.n;
   const c = document.getElementById('ydc'); if (c && c.textContent !== p.tip) { c.textContent = p.tip; document.getElementById('ydbar').classList.toggle('hastip', !!p.tip); fitScreen(); }
 }
 function vGps() {
@@ -1745,6 +1777,7 @@ document.addEventListener('click', (e) => {
     case 'another': chooseLines(); render(); break;
     case 'range': logShot(+i, false); break;
     case 'hio': logShot(-1, true); break;
+    case 'quick': logShot(-1, false, true); break;
     case 'home': hush(); go('home'); break;
     case 'undo': undo(); break;
     case 'holed': holedOut(); break;
@@ -1766,18 +1799,21 @@ document.addEventListener('click', (e) => {
     case 'gpstoggle': S().gps = !gpsOn(); save(); render(); break;
     case 'gpsball': {
       if (ui.gpsBusy) break;
-      const last = lastOnHole(r, r.hole), green = greenFor(r, r.hole);
+      const last = lastOnHole(r, r.hole);
       const shot = last && last.from && !clubById(last.club).putter ? last : null;
-      if (!shot && !green) break;
       gpsHomeFix((f) => {
         const parts = [];
         live.fix = { lat: f.lat, lon: f.lon, acc: f.acc, weak: false, t: Date.now() };
+        // Number 1: how far the club you just hit went.
         if (shot && metresBetween(shot.from, f) <= FAR_M) {
           const m = metresBetween(shot.from, f);
           shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(shot.from.acc + f.acc) };
           gpsRange(shot, shot.gps.m);
           parts.push(clubById(shot.club).name + ' went ' + distText(m));
         }
+        // Number 2: how far to the green (real if the green is known, otherwise card yardage less the distance gone).
+        const gd = greenDist(r, f);
+        if (gd && gd.m <= FAR_M && (gd.gone || 0) <= FAR_M) parts.push((gd.est ? 'about ' : '') + distText(gd.m) + ' to the green');
         ui.ballNote = { text: parts.join(' · '), hole: r.hole, n: entries(r).length };
         ui.ballFix = { fix: f, t: Date.now(), hole: r.hole }; // your next shot starts here
       });
