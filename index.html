@@ -1339,6 +1339,9 @@ function gpsCheckPolicy() {
 }
 /* One position = listen up to 20 s, drop the first reading (often old or rough), keep readings within 10 m
    accuracy, and average the best 5 (weighted by 1/accuracy²). A single first reading can be 10-30 m off. */
+/* v40: a spot is SAVED (where a shot was hit from, where the ball is) when the reading is within 30 m. Before, only readings within
+   10 m were saved; many phones report 10-20 m on the course, so no tee spot was saved and the card yardage never counted down. */
+const GPS_USE_M = 30;
 const GPS_GOOD_M = 10, GPS_WANT = 5, GPS_MIN_MS = 5000, GPS_MAX_MS = 20000;
 function getFix(cb) {
   if (!navigator.geolocation) { cb.fail(0, 'This browser has no location access at all.'); return; }
@@ -1361,7 +1364,9 @@ function getFix(cb) {
     if (done) return;
     samples.push({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy });
     const good = samples.slice(1).filter((x) => x.acc <= GPS_GOOD_M).length;
+    // v40: on a weaker signal don't wait the full 20 s: after 8 s, 5 readings within 30 m are enough.
     if (Date.now() - t0 >= GPS_MIN_MS && good >= GPS_WANT) finish();
+    else if (Date.now() - t0 >= 8000 && samples.slice(1).filter((x) => x.acc <= GPS_USE_M).length >= GPS_WANT) finish();
     else if (cb.live) cb.live(pos.coords.accuracy, samples.length);
   }, (err) => {
     if (done) return;
@@ -1460,8 +1465,8 @@ function gpsTagShot(x) {
   const bf = ui.ballFix;
   if (bf && bf.hole === x.hole && Date.now() - bf.t < 180000) { ui.ballFix = null; apply(bf.fix); return; } // just measured at the ball: reuse it
   // The live bar's reading from the last minute (you don't move while you pick the club and range): use it straight away.
-  if (live.fix && !live.fix.weak && Date.now() - live.fix.t < 60000) { apply(live.fix); return; }
-  getFix({ done: (f) => { if (!f.weak) apply(f); }, fail: () => {} });
+  if (live.fix && live.fix.acc <= GPS_USE_M && Date.now() - live.fix.t < 60000) { apply(live.fix); return; }
+  getFix({ done: (f) => { if (f.acc <= GPS_USE_M) apply(f); }, fail: () => {} });
 }
 function gpsNote(text) {
   ui.gpsNote = text;
@@ -1488,6 +1493,7 @@ function liveCareful(cb) {
     if (!x) { if (errCode === 1) { done = true; live.listeners.delete(take); clearTimeout(guard); cb.fail(1, 'Blocked. The phone did not let this page use location.'); } return; }
     samples.push(x);
     if (Date.now() - t0 >= GPS_MIN_MS && samples.filter((y) => y.acc <= GPS_GOOD_M).length >= GPS_WANT) finish();
+    else if (Date.now() - t0 >= 8000 && samples.filter((y) => y.acc <= GPS_USE_M).length >= GPS_WANT) finish();
     else if (cb.live) cb.live(x.acc);
   };
   live.listeners.add(take);
@@ -1499,7 +1505,7 @@ function gpsHomeFix(onFix) {
     live: (acc) => { ui.gpsLive = acc; },
     done: (f) => {
       ui.gpsBusy = false;
-      if (f.weak) gpsNote('Weak GPS (about ' + distText(f.acc) + ' off). Not saved. Try again in the open.');
+      if (f.acc > GPS_USE_M) gpsNote('Weak GPS (about ' + distText(f.acc) + ' off). Not saved. Try again in the open.');
       else onFix(f);
       save(); render();
     },
@@ -1568,8 +1574,8 @@ const farText = (m) => (S().units === 'm' ? (m / 1000).toFixed(1) + ' km' : (m /
 /* Where this hole started: where the first shot entered on it was hit from. */
 function teeSpot(r, h) {
   let first = null;
-  for (const x of entries(r)) if (x.hole === h && x.from && (!first || x.t < first.t)) first = x;
-  return first ? first.from : null;
+  for (const x of entries(r)) if (x.hole === h && (!first || x.t < first.t)) first = x;
+  return first && first.from ? first.from : null; // v40: the FIRST entry's spot only; a later shot's spot is not the tee
 }
 /* Distance to the green from position f (v37).
    Green position known (map, or learned from your putts): the real distance, est = false.
@@ -1581,7 +1587,7 @@ function greenDist(r, f) {
   const y = yardOf(r, r.hole);
   if (!y) return null;
   const tee = teeSpot(r, r.hole);
-  if (!tee) return { m: y * 0.9144, est: true, card: true };
+  if (!tee) return { m: y * 0.9144, est: true, card: true, notee: !!lastOnHole(r, r.hole) };
   return f ? { m: Math.max(0, y * 0.9144 - metresBetween(tee, f)), est: true, gone: metresBetween(tee, f) } : null;
 }
 /* The bar's words (v37): "READY TO HIT" whenever the next shot can be entered; after a shot is entered, "HIT ME when you get
@@ -1608,11 +1614,12 @@ function yardParts(r) {
   else if (live.err === 1) sub = 'Location blocked. Allow it for this site.';
   else if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length && ui.ballNote.text) { sub = ui.ballNote.text; res = true; }
   else if (!f && (live.err === 2 || live.err === 3)) sub = live.err === 2 ? 'Phone has no location right now. Check Location is on.' : 'No GPS signal yet. Trying again… best outside.';
-  else if (!f) { sub = waiting ? 'when you get to your ball' : (gd && gd.card ? 'Card yardage for this hole' : 'Finding you…'); res = waiting; }
+  else if (!f) { sub = waiting ? 'when you get to your ball' : (gd && gd.card ? (gd.notee ? 'No GPS at your first shot · card yardage only' : 'Card yardage for this hole') : 'Finding you…'); res = waiting || !!(gd && gd.notee); }
   else if (rough) sub = 'Rough location only (could be ' + (f.acc > FAR_M ? farText(f.acc) : distText(f.acc)) + ' off). Turn on Precise Location.';
   else if (far) sub = 'Not on hole ' + r.hole + ' yet' + (f.weak ? ' · could be ' + distText(f.acc) + ' off' : '');
   else if (old) sub = 'Last reading ' + Math.round(age / 60000) + ' min ago · tap to read again';
   else if (waiting) { sub = 'when you get to your ball'; res = true; }
+  else if (gd && gd.notee) { sub = 'No GPS at your first shot · card yardage only'; res = true; }
   else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
   else sub = !gd ? 'No yardage for this hole yet' : gd.card ? 'Card yardage for this hole' : gd.est ? 'Card yardage less how far you have gone' : 'Live · updates as you walk';
   const tip = gd && !gd.card && f && !rough && !far && !ui.gpsBusy ? clubTips(gd.m).text : '';
@@ -1623,7 +1630,7 @@ function yardParts(r) {
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
-const APP_VERSION = 'v39';
+const APP_VERSION = 'v40';
 /* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
    (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
@@ -1838,17 +1845,18 @@ document.addEventListener('click', (e) => {
       const shot = last && last.from && !clubById(last.club).putter ? last : null;
       gpsHomeFix((f) => {
         const parts = [];
-        live.fix = { lat: f.lat, lon: f.lon, acc: f.acc, weak: false, t: Date.now() };
+        live.fix = { lat: f.lat, lon: f.lon, acc: f.acc, weak: !!f.weak, t: Date.now() };
+        const ab = f.weak || (shot && shot.from.acc > GPS_GOOD_M) ? 'about ' : '';
         // Number 1: how far the club you just hit went.
         if (shot && metresBetween(shot.from, f) <= FAR_M) {
           const m = metresBetween(shot.from, f);
           shot.gps = { m: Math.round(m * 10) / 10, acc: Math.round(shot.from.acc + f.acc) };
           gpsRange(shot, shot.gps.m);
-          parts.push(clubById(shot.club).name + ' went ' + distText(m));
+          parts.push(clubById(shot.club).name + ' went ' + ab + distText(m));
         }
         // Number 2: how far to the green (real if the green is known, otherwise card yardage less the distance gone).
         const gd = greenDist(r, f);
-        if (gd && gd.m <= FAR_M && (gd.gone || 0) <= FAR_M) parts.push((gd.est ? 'about ' : '') + distText(gd.m) + ' to the green');
+        if (gd && gd.m <= FAR_M && (gd.gone || 0) <= FAR_M) parts.push((gd.est || f.weak ? 'about ' : '') + distText(gd.m) + ' to the green');
         ui.ballNote = { text: parts.join(' · '), hole: r.hole, n: entries(r).length };
         ui.ballFix = { fix: f, t: Date.now(), hole: r.hole }; // your next shot starts here
       });
