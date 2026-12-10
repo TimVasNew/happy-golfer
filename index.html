@@ -1506,10 +1506,26 @@ function liveWanted() {
 }
 function liveSync() {
   const want = liveWanted();
+  /* v38: "Finding you…" could stay forever. The first reading was always thrown away, and a phone standing still may send only
+     that one; a quiet or stalled watch was never re-asked; and "no signal" errors showed nothing.
+     Now: the first reading is dropped only if it is an old saved one (over 10 s old); every 10 s with no reading for 15 s the phone
+     is asked again; after 45 s of silence the watch is restarted; and errors are shown on the bar. */
+  const onErr = (err) => { live.err = err.code; livePaint(); live.listeners.forEach((fn) => fn(null, err.code)); };
+  const opts = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
+  if (!want || live.id === null) { clearInterval(live.dog); live.dog = null; }
+  if (want && live.id !== null && !live.dog) {
+    live.dog = setInterval(() => {
+      if (live.id === null || !liveWanted()) return;
+      const quiet = Date.now() - (live.lastAt || live.startAt || 0);
+      if (quiet > 45000) { navigator.geolocation.clearWatch(live.id); live.id = null; clearInterval(live.dog); live.dog = null; liveSync(); return; }
+      if (quiet > 15000 && live.take) navigator.geolocation.getCurrentPosition(live.take, onErr, opts);
+    }, 10000);
+  }
   if (want && live.id === null) {
-    live.samples = []; live.err = 0; live.first = true;
-    live.id = navigator.geolocation.watchPosition((pos) => {
-      if (live.first) { live.first = false; return; }
+    live.samples = []; live.err = 0; live.first = true; live.startAt = Date.now(); live.lastAt = 0;
+    live.take = (pos) => {
+      if (live.first) { live.first = false; if (pos.timestamp && Date.now() - pos.timestamp > 10000) return; }
+      live.lastAt = Date.now();
       const c = pos.coords, now = Date.now();
       live.samples.push({ lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: now });
       live.listeners.forEach((fn) => fn({ lat: c.latitude, lon: c.longitude, acc: c.accuracy }));
@@ -1522,7 +1538,9 @@ function liveSync() {
       live.fix = { lat: lat / w, lon: lon / w, acc: accs[Math.floor(accs.length / 2)], weak: !good.length, t: now };
       live.err = 0;
       livePaint();
-    }, (err) => { live.err = err.code; livePaint(); live.listeners.forEach((fn) => fn(null, err.code)); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    };
+    live.id = navigator.geolocation.watchPosition(live.take, onErr, opts);
+    liveSync(); // start the quiet-watch check
   } else if (!want && live.id !== null && !live.listeners.size) {
     navigator.geolocation.clearWatch(live.id);
     live.id = null;
@@ -1559,7 +1577,9 @@ function yardParts(r) {
   const last = lastOnHole(r, r.hole), green = greenFor(r, r.hole);
   const shot = last && last.from && !clubById(last.club).putter ? last : null;
   const waiting = !!(shot && !shot.gps); // a shot is out there and hasn't been measured at the ball yet
-  const f = live.fix && Date.now() - live.fix.t < 60000 ? live.fix : null;
+  // v38: a reading older than 1 minute stays on the bar for up to 5 minutes, marked with its age (a phone standing still may send nothing new).
+  const age = live.fix ? Date.now() - live.fix.t : Infinity;
+  const f = age < 300000 ? live.fix : null, old = !!f && age >= 60000;
   const rough = !!(f && f.acc > ROUGH_M);
   const num = (m, est) => (est ? '≈' : '') + (S().units === 'm' ? Math.round(m) + '<small> m</small>' : Math.round(ydOf(m)) + '<small> yd</small>'); // 1 yd = 0.9144 m exactly
   const gd = greenDist(r, f && !rough ? f : null);
@@ -1574,9 +1594,11 @@ function yardParts(r) {
   else if (ui.gpsNote) sub = ui.gpsNote;
   else if (live.err === 1) sub = 'Location blocked. Allow it for this site.';
   else if (ui.ballNote && ui.ballNote.hole === r.hole && ui.ballNote.n === entries(r).length && ui.ballNote.text) { sub = ui.ballNote.text; res = true; }
+  else if (!f && (live.err === 2 || live.err === 3)) sub = live.err === 2 ? 'Phone has no location right now. Check Location is on.' : 'No GPS signal yet. Trying again… best outside.';
   else if (!f) { sub = waiting ? 'when you get to your ball' : (gd && gd.card ? 'Card yardage for this hole' : 'Finding you…'); res = waiting; }
   else if (rough) sub = 'Rough location only (could be ' + (f.acc > FAR_M ? farText(f.acc) : distText(f.acc)) + ' off). Turn on Precise Location.';
   else if (far) sub = 'Not on hole ' + r.hole + ' yet' + (f.weak ? ' · could be ' + distText(f.acc) + ' off' : '');
+  else if (old) sub = 'Last reading ' + Math.round(age / 60000) + ' min ago · tap to read again';
   else if (waiting) { sub = 'when you get to your ball'; res = true; }
   else if (f.weak) sub = 'Weak signal · could be ' + distText(f.acc) + ' off';
   else sub = !gd ? 'No yardage for this hole yet' : gd.card ? 'Card yardage for this hole' : gd.est ? 'Card yardage less how far you have gone' : 'Live · updates as you walk';
@@ -1588,7 +1610,7 @@ function yardParts(r) {
    Near = within 10% of the distance (at least 10 yd). Ranked by how good the shots were (awesome 5 … decent 1, beat partners 3,
    hole in one 5), minus 2 for each Oops with that club measured near the distance. Past the longest good shot: the clubs that went farthest. */
 const TIP_W = [5, 4, 3, 2, 1];
-const APP_VERSION = 'v37';
+const APP_VERSION = 'v38';
 /* A GPS measure longer than one band past the club's top range (9-iron: 165 yd) is a bad reading
    (logged late or from somewhere else), so it is left out of the tips (owner 11-30: a 9-iron was suggested off the tee). */
 function shotMetres(x) {
